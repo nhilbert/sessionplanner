@@ -304,12 +304,21 @@ const tokensBody = z.strictObject({
 })
 /** The size of a theme's own rules (a whole stylesheet kept for a partner's brand is about 45 kB). */
 export const MAX_THEME_CSS = 256 * 1024
-// A theme's own rules end up inside a <style> of an exported deck, and stay within the theme: no closing tag, no imports.
+/** CSS with its escapes read (`\69` and `\i` are an i): what the browser sees, for checks a written-out escape must not get past. */
+export function unescapeCss(css: string): string {
+  return css.replace(/\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|([^\n0-9a-fA-F]))/g, (_m, hex: string | undefined, char: string | undefined) => {
+    if (char !== undefined) return char
+    const code = parseInt(hex!, 16)
+    return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : '\ufffd'
+  })
+}
+// A theme's own rules end up inside a <style> of an exported deck, and stay within the theme: no closing tag, no
+// imports, also not written with escapes (@\69mport, security review 2026-12-07).
 const themeRules = z
   .string()
   .max(MAX_THEME_CSS)
   .refine((css) => !/<\/style/i.test(css), 'no </style>')
-  .refine((css) => !/@import/i.test(css), 'no @import')
+  .refine((css) => !/@import/i.test(unescapeCss(css)), 'no @import')
 const themeBody = z.strictObject({ name: text(100), id: z.string().regex(THEME_ID, 'a folder-safe id').refine((id) => !id.endsWith('-light'), 'an id that does not end in -light: the light logo of a theme is kept under that name').optional(), tokens: tokensBody.optional(), css: themeRules.optional(), from: text(60).optional() })
 const themePatch = z.strictObject({ name: text(100).optional(), tokens: tokensBody.optional(), css: themeRules.optional() })
 

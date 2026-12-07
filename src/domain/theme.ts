@@ -245,9 +245,123 @@ export interface ThemeCssOptions {
 /** A file path a theme may have: up to three folder-safe parts with a font or picture extension. */
 export const THEME_FILE_PATH = /^(?:[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}\/){0,2}[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}\.(?:woff2|woff|ttf|otf|png|jpe?g|webp|svg|gif)$/i
 
-/** A theme's own rules for its selector: `:scope` becomes the selector, `url(path)` of a known file its address. */
+/** The index just past the string that opens at `i` (its quote), or the end of the text when it is not closed. */
+function pastString(text: string, i: number): number {
+  const quote = text[i]
+  for (let j = i + 1; j < text.length; j++) {
+    if (text[j] === '\\') j++
+    else if (text[j] === quote || text[j] === '\n') return j + 1
+  }
+  return text.length
+}
+
+/** The parts of a selector list, split at the commas outside brackets, parentheses, strings and comments. */
+function selectorsOf(prelude: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let from = 0
+  for (let i = 0; i < prelude.length; i++) {
+    const ch = prelude[i]
+    if (ch === '/' && prelude[i + 1] === '*') {
+      const end = prelude.indexOf('*/', i + 2)
+      i = end < 0 ? prelude.length : end + 1
+    } else if (ch === '\\') i++
+    else if (ch === '"' || ch === "'") i = pastString(prelude, i) - 1
+    else if (ch === '(' || ch === '[') depth++
+    else if (ch === ')' || ch === ']') depth--
+    else if (ch === ',' && depth === 0) {
+      parts.push(prelude.slice(from, i))
+      from = i + 1
+    }
+  }
+  parts.push(prelude.slice(from))
+  return parts
+}
+
+/** A selector of the theme's own: starts at the theme's root (`:scope`, or [data-theme…]) and reaches no further than inside it. */
+function staysInTheme(selector: string): boolean {
+  if (!/^(?::scope(?![\w-])|\[\s*data-theme\s*[\]=~|^$*])/i.test(selector)) return false
+  // the compound it starts with, then the combinator after it: a sibling one (~, +) reaches beside the root
+  let depth = 0
+  let i = 0
+  for (; i < selector.length; i++) {
+    const ch = selector[i]
+    if (ch === '\\') i++
+    else if (ch === '"' || ch === "'") i = pastString(selector, i) - 1
+    else if (ch === '(' || ch === '[') depth++
+    else if (ch === ')' || ch === ']') depth--
+    else if (depth === 0 && /[\s>~+]/.test(ch)) break
+  }
+  const next = selector.slice(i).trimStart()[0]
+  return next !== '~' && next !== '+'
+}
+
+/** At-rules whose blocks hold rules again (their selectors are checked too); `keyframes` hold steps, the others declarations. */
+const RULE_BLOCKS = /^@(?:-[a-z]+-)?(?:media|supports|layer|container|scope|document|starting-style)\b/i
+const KEYFRAMES = /^@(?:-[a-z]+-)?keyframes\b/i
+
+/**
+ * A theme's own rules kept to its slides (security review 2026-12-07): the stylesheet is loaded into the page of the
+ * app, so a rule like `body { … }` or `button { … }` would restyle, hide or relabel the app around them. A selector
+ * that does not start at the theme's root, or reaches beside it (`:scope ~ x`), is put under the root
+ * (`[data-theme="id"] body`), where it finds nothing outside the slides; rules written for the theme, from `:scope`,
+ * stay as they are. Nested rules follow their parent; @font-face and the like hold no selectors.
+ */
+export function confineThemeCss(css: string, sel: string): string {
+  type Block = 'rules' | 'keyframes' | 'other'
+  const stack: Block[] = ['rules']
+  let out = ''
+  let emitted = 0
+  let start = 0
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i]
+    if (ch === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2)
+      i = end < 0 ? css.length : end + 1
+      continue
+    }
+    if (ch === '\\') {
+      i++
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      i = pastString(css, i) - 1
+      continue
+    }
+    const here = stack[stack.length - 1]
+    if (ch === '{') {
+      if (here === 'rules') {
+        const prelude = css.slice(start, i)
+        const head = prelude.replace(/\/\*[\s\S]*?\*\//g, '').trim()
+        if (head.startsWith('@')) stack.push(RULE_BLOCKS.test(head) ? 'rules' : KEYFRAMES.test(head) ? 'keyframes' : 'other')
+        else {
+          const confined = selectorsOf(prelude).map((part) => {
+            const selector = part.replace(/\/\*[\s\S]*?\*\//g, '').trim()
+            if (!selector || staysInTheme(selector)) return part
+            // the root goes after what leads the selector (space, a comment), before the selector itself
+            const lead = part.match(/^(?:\s|\/\*[\s\S]*?\*\/)*/)![0]
+            return `${lead}${sel} ${part.slice(lead.length)}`
+          })
+          out += css.slice(emitted, start) + confined.join(',')
+          emitted = i
+          stack.push('other')
+        }
+      } else stack.push('other')
+      start = i + 1
+    } else if (ch === '}') {
+      if (stack.length > 1) stack.pop()
+      start = i + 1
+    } else if (ch === ';' && here !== 'other') start = i + 1
+  }
+  return out + css.slice(emitted)
+}
+
+/**
+ * A theme's own rules for its selector, kept to the theme (confineThemeCss): `:scope` becomes the selector,
+ * `url(path)` of a known file its address.
+ */
 export function scopeThemeCss(css: string, sel: string, fileUrls: Record<string, string> = {}): string {
-  return css.replace(/:scope\b/g, sel).replace(/url\((['"]?)([^'")]+)\1\)/g, (m, q: string, ref: string) => {
+  return confineThemeCss(css, sel).replace(/:scope\b/g, sel).replace(/url\((['"]?)([^'")]+)\1\)/g, (m, q: string, ref: string) => {
     const url = fileUrls[ref.replace(/^\.\//, '')]
     return url ? `url(${q}${url}${q})` : m
   })

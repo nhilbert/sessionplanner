@@ -240,6 +240,8 @@ describe('slide themes as data', () => {
     // own rules stay inside the stylesheet and the theme
     expect((await post(app, `/api/themes/${theme.id}`, { css: '</style><script>' }, OWNER, 'PUT')).status).toBe(400)
     expect((await post(app, `/api/themes/${theme.id}`, { css: "@import url('https://example.com/x.css');" }, OWNER, 'PUT')).status).toBe(400)
+    // also with escapes, which the browser reads as the letters
+    for (const css of ["@\\69mport url('https://example.com/x.css');", "@\\000069 mport 'x.css';", "@i\\mport 'x.css';", "@IM\\50 ORT 'x.css';"]) expect((await post(app, `/api/themes/${theme.id}`, { css }, OWNER, 'PUT')).status, css).toBe(400)
     // a copy takes rules and files along
     const copy = (await (await post(app, '/api/themes', { name: 'Kopie', from: theme.id })).json()) as Theme
     expect(copy.css).toContain('--mark')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contrastHex, mixHex, parseHex, toHex } from './color.ts'
-import { contrastPairs, DARK_TOKENS, DEFAULT_TOKENS, derivedColors, THEME_FILE_PATH, themeCss, themeFileUrls, themeIdFrom, withDefaults, workshopBrand } from './theme.ts'
+import { confineThemeCss, contrastPairs, DARK_TOKENS, DEFAULT_TOKENS, derivedColors, THEME_FILE_PATH, themeCss, themeFileUrls, themeIdFrom, withDefaults, workshopBrand } from './theme.ts'
 
 describe('colour', () => {
   it('parses and formats hex', () => {
@@ -105,6 +105,9 @@ describe('theme', () => {
     // last, after the family's decoration, so the own rules win
     expect(css.indexOf('font-weight: 700')).toBeGreaterThan(css.indexOf('radial-gradient'))
     expect(themeCss('brand', DEFAULT_TOKENS, { css: '  ' })).toBe(themeCss('brand', DEFAULT_TOKENS))
+    // rules beyond the theme are kept to it: the stylesheet is loaded into the app's page
+    const app = themeCss('brand', DEFAULT_TOKENS, { css: 'body, button { display: none }' })
+    expect(app).toContain('[data-theme="brand"] body, [data-theme="brand"] button { display: none }')
     expect(['fonts/Lato-Black.ttf', 'assets/logo-mark.svg', 'logo.png', 'a/b/c.woff2'].every((p) => THEME_FILE_PATH.test(p))).toBe(true)
     expect(['../x.ttf', 'fonts/x.css', 'theme.css', 'logo', '/abs.png', 'a/b/c/d.png', 'fonts/.hidden.ttf'].some((p) => THEME_FILE_PATH.test(p))).toBe(false)
   })
@@ -140,5 +143,38 @@ describe('a theme on paper', () => {
     expect(paperAccent(DEFAULT_TOKENS)).toMatch(/^#/)
     // a pale accent (a dark theme's, made for its dark ground) does not: the text colour stands in
     expect(paperAccent({ ...DARK_TOKENS, colors: { ...DARK_TOKENS.colors, accent: '#F3E9A0' } })).toBeNull()
+  })
+})
+
+describe("a theme's own rules kept to the theme", () => {
+  const S = '[data-theme="t"]'
+  const confine = (css: string) => confineThemeCss(css, S)
+
+  it('leaves the rules written for the theme as they are', () => {
+    for (const css of [
+      ':scope .slide h1 { font-weight: 900 }',
+      ':scope:not(#_) .a > b, :scope .c { x: y }',
+      '[data-theme="t"] .x, [data-theme] p { a: b }',
+      ':scope .a ~ .b, :scope :nth-child(2n+1) { a: b }',
+      "@font-face { font-family: 'Brand'; src: url(fonts/Brand.ttf) }",
+      '@keyframes spin { from { a: b } 50% { c: d } to { e: f } }',
+      ':scope .a { color: red; & .b { c: d } .c { e: f } }',
+      '/* a note, with commas, and braces { } */ :scope p { a: b }',
+      ':scope .q::before { content: "}" }',
+    ])
+      expect(confine(css)).toBe(css)
+  })
+
+  it('puts every other selector under the root, also inside @media and beside a sibling combinator', () => {
+    expect(confine('body { display: none }')).toBe(`${S} body { display: none }`)
+    expect(confine(':scope .a, button { x: y }')).toBe(`:scope .a, ${S} button { x: y }`)
+    expect(confine('@media print { html { a: b } :scope p { c: d } }')).toBe(`@media print { ${S} html { a: b } :scope p { c: d } }`)
+    expect(confine(':scope ~ nav { a: b }')).toBe(`${S} :scope ~ nav { a: b }`)
+    expect(confine(':scope+p { a: b }')).toBe(`${S} :scope+p { a: b }`)
+    expect(confine(':is(:scope, body) p { a: b }')).toBe(`${S} :is(:scope, body) p { a: b }`)
+    expect(confine(':scopex { a: b }')).toBe(`${S} :scopex { a: b }`)
+    expect(confine('@layer base; :root { --x: 1 }')).toBe(`@layer base; ${S} :root { --x: 1 }`)
+    expect(confine('/* note */ .app { a: b }')).toBe(`/* note */ ${S} .app { a: b }`)
+    expect(confine('a[title="{,}"] { a: "}" } :scope p { b: c }')).toBe(`${S} a[title="{,}"] { a: "}" } :scope p { b: c }`)
   })
 })

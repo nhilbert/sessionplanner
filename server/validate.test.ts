@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BadRequest, validatePoolEntry, validatePoolPatch } from './validate.ts'
+import { BadRequest, unescapeCss, validatePoolEntry, validatePoolPatch, validateThemePatch } from './validate.ts'
+import { DEFAULT_TOKENS } from '../src/domain/theme.ts'
 
 const hash = 'a'.repeat(64)
 
@@ -16,5 +17,20 @@ describe('pool tags', () => {
     expect(() => validatePoolPatch({ tags: long })).toThrow(BadRequest)
     expect(() => validatePoolEntry({ hash, kind: 'icon', tags: many })).toThrow(BadRequest)
     expect(() => validatePoolPatch({ tags: many })).toThrow(BadRequest)
+  })
+})
+
+describe("a theme's own rules", () => {
+  it('reads CSS escapes as the browser does', () => {
+    expect(unescapeCss('@\\69mport')).toBe('@import')
+    expect(unescapeCss('@\\000069 mport')).toBe('@import')
+    expect(unescapeCss('@i\\mport')).toBe('@import')
+    expect(unescapeCss("content: '\\2014'")).toBe("content: '\u2014'")
+    expect(unescapeCss('\\0 \\110000 \\d800')).toBe('\ufffd\ufffd\ufffd')
+  })
+
+  it('refuses @import however it is written, and takes escapes that are not one', () => {
+    for (const css of ["@\\69mport 'x.css';", "@IM\\50 ORT 'x.css';"]) expect(() => validateThemePatch({ css }, DEFAULT_TOKENS)).toThrow(BadRequest)
+    expect(validateThemePatch({ css: ":scope .x::before { content: '\\2014'; }" }, DEFAULT_TOKENS).css).toBe(":scope .x::before { content: '\\2014'; }")
   })
 })

@@ -133,6 +133,13 @@ const REUSE_GRACE_MS = 30_000
 /** A registration is followed by sign-in within minutes; clients still without tokens after this are dropped. */
 const IDLE_CLIENT_TTL_MS = 15 * 60_000
 const MAX_IDLE_CLIENTS = 200
+/**
+ * Registrations one address may make within the window (security review 2026-12-07). A client registers once per
+ * connection, so this never hinders one; a flood from one address is turned away before it pushes out of the cap a
+ * client whose owner is about to open the consent page.
+ */
+export const REGISTRATIONS_PER_ADDRESS = 20
+const REGISTRATION_WINDOW_MS = 10 * 60_000
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 const randomToken = () => randomBytes(32).toString('base64url')
@@ -264,6 +271,26 @@ export class OAuthServer {
   }
 
   /** Redirect URIs a client may register: Claude's and ChatGPT's callbacks, loopback (Claude Code, RFC 8252) and configured extras. */
+  private registrations = new Map<string, number[]>()
+
+  /**
+   * Whether the caller's address may register one more client now, counting it if so. The address is the one the
+   * nearest proxy names last in X-Forwarded-For (Caddy sets it, and a request past Caddy is refused elsewhere), else the
+   * socket's.
+   */
+  private mayRegister(c: Context): boolean {
+    const forwarded = c.req.header('x-forwarded-for')?.split(',').pop()?.trim()
+    const address = forwarded || this.cfg.remoteAddress(c) || 'unknown'
+    const now = Date.now()
+    if (this.registrations.size > 1000) {
+      for (const [key, times] of this.registrations) if (times[times.length - 1] <= now - REGISTRATION_WINDOW_MS) this.registrations.delete(key)
+    }
+    const recent = (this.registrations.get(address) ?? []).filter((t) => t > now - REGISTRATION_WINDOW_MS)
+    if (recent.length >= REGISTRATIONS_PER_ADDRESS) return false
+    this.registrations.set(address, [...recent, now])
+    return true
+  }
+
   private redirectAllowed(uri: string): boolean {
     if (CLAUDE_CALLBACKS.includes(uri) || uri === CHATGPT_CALLBACK || CHATGPT_CONNECTION_CALLBACK.test(uri) || this.cfg.extraRedirects.includes(uri)) return true
     try {
@@ -433,6 +460,7 @@ export class OAuthServer {
       }
       const bad = (uris as string[]).filter((u) => !this.redirectAllowed(u))
       if (bad.length) return c.json({ error: 'invalid_redirect_uri', error_description: `not allowed: ${bad.join(', ')}` }, 400)
+      if (!this.mayRegister(c)) return c.json({ error: 'too_many_requests', error_description: 'too many registrations from this address, try again later' }, 429, { 'Retry-After': String(REGISTRATION_WINDOW_MS / 1000) })
       // Registration is open, and clients register again on every fresh connection: drop those that got no
       // tokens soon after, and beyond the cap the oldest of them, so a flood cannot lock the owner out.
       // A client in the middle of signing in (consent pending or code issued) is never dropped.
