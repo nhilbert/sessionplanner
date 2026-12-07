@@ -39,6 +39,7 @@ export function decodePng(data: Buffer): Decoded | null {
     if (body.length < len) return null
     pos += 12 + len
     if (kind === 'IHDR') {
+      if (body.length < 13) return null
       width = body.readUInt32BE(0)
       height = body.readUInt32BE(4)
       depth = body[8]

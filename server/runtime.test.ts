@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { createRuntime, RefusedStart, type Runtime, type RuntimeOptions } from './runtime.ts'
+import { createRuntime, RefusedStart, refuseOpenStart, type Runtime, type RuntimeOptions } from './runtime.ts'
 import type { ServerEvent } from '../src/domain/ops.ts'
 import type { WorkshopState } from '../src/domain/types.ts'
 
@@ -108,13 +108,21 @@ describe('createRuntime', () => {
     expect(existsSync(dataDir)).toBe(false)
   })
 
-  it('warns once per hosted runtime without a proxy secret, and not with one', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const hosted = { publicUrl: new URL('https://sessions.example.com'), owners: ['owner@example.com'] }
-    start({ ...hosted, proxySecret: 'secret' })
-    expect(warn).not.toHaveBeenCalled()
-    start(hosted)
-    expect(warn).toHaveBeenCalledTimes(1)
+  it('refuses a hosted start without a proxy secret, before it touches the disk, and starts with one', () => {
+    const dataDir = path.join(tmpdir(), `sp-runtime-no-secret-${process.pid}`)
+    const hosted = { publicUrl: new URL('https://sessions.example.com'), owners: ['owner@example.com'], ownerHeader: 'x-auth-request-email' }
+    expect(() => createRuntime({ dataDir, ...hosted })).toThrow(/SP_PROXY_SECRET/)
+    expect(existsSync(dataDir)).toBe(false)
+    expect(start({ ...hosted, proxySecret: 'secret' }).app).toBeTruthy()
+  })
+
+  it('refuses to start open to other machines: bound beyond loopback, only hosted or with SP_NO_LOGIN', () => {
+    const hosted = new URL('https://sessions.example.com')
+    for (const host of ['127.0.0.1', 'localhost', '::1']) expect(() => refuseOpenStart({ host })).not.toThrow()
+    expect(() => refuseOpenStart({ host: '0.0.0.0' })).toThrow(RefusedStart)
+    expect(() => refuseOpenStart({ host: '192.168.1.20' })).toThrow(/SP_NO_LOGIN=1/)
+    expect(() => refuseOpenStart({ host: '0.0.0.0', publicUrl: hosted })).not.toThrow()
+    expect(() => refuseOpenStart({ host: '0.0.0.0', noLogin: true })).not.toThrow()
   })
 
   it('writes each runtime\'s own base path into the addresses of its themes', async () => {

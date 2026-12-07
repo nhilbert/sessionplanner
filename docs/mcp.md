@@ -134,7 +134,7 @@ sessions.example.com {
 }
 ```
 
-`SP_PROXY_SECRET` is one value (`openssl rand -hex 32`) in the environment of both Caddy and Session Planner. `header_up` replaces whatever a client sent in that header, and Session Planner then trusts the e-mail header only on requests that carry the secret. Without it set, the server logs a warning at start and relies on the network alone: the container port must then be reachable through Caddy only.
+`SP_PROXY_SECRET` is one value (`openssl rand -hex 32`) in the environment of both Caddy and Session Planner. `header_up` replaces whatever a client sent in that header, and Session Planner then trusts the e-mail header only on requests that carry the secret. Hosted, the server does not start without it (since 2026-12-07; before, it logged a warning and relied on the network alone).
 
 Checklist after deploying:
 
@@ -152,7 +152,8 @@ Checklist after deploying:
 | `SP_MCP_OAUTH` | off | `1` enables OAuth and `/mcp`. Hosted (`SP_PUBLIC_URL` set) the server already requires `SP_OWNERS`. |
 | `SP_OWNERS` | – | The owners' e-mail addresses (case-insensitive); hosted, only they may approve connections. Empty = local mode (loopback browser only). |
 | `SP_OWNER_HEADER` | `x-auth-request-email` | Header carrying the signed-in e-mail from the login proxy. |
-| `SP_PROXY_SECRET` | – | Secret the login proxy adds to every request as `X-SP-Proxy-Secret`; with it set, the e-mail header counts only on requests that carry it (API and consent page). |
+| `SP_PROXY_SECRET` | – | Secret the login proxy adds to every request as `X-SP-Proxy-Secret`; the e-mail header counts only on requests that carry it (API and consent page). Required with `SP_PUBLIC_URL`. |
+| `SP_NO_LOGIN` | off | `1` lets a server bound beyond loopback (`SP_HOST`, the container's `0.0.0.0`) start without `SP_PUBLIC_URL`, where nobody logs in and every caller is the owner: only for a container on one computer whose port is published on `127.0.0.1`. Without it such a start is refused. |
 | `SP_OAUTH_REDIRECTS` | – | Extra redirect URIs clients may register, comma-separated. Claude's and ChatGPT's callbacks and loopback are always allowed. |
 | `SP_MCP_TOKEN` | – | Static bearer token for `/mcp`; works with or without OAuth. |
 | `SP_PUBLIC_URL` | – | Public origin; becomes the OAuth issuer and the resource `…/mcp`. Must be exactly the URL entered in Claude. |
@@ -300,7 +301,7 @@ What OAuth adds in exposure:
 
 - Four endpoints reachable without login (metadata, register, token, revoke). They hand out nothing without your approval. Registration is open by design (Claude registers itself); idle registrations expire after 15 minutes and are capped, so a flood cannot block new connections.
 - **Consent phishing.** Someone could start a connection in their own Claude and send you its consent link, so that your Allow connects *their* agent to your workshops. Hosted, a connection can therefore be approved only within 10 minutes after you pressed **Connect an agent** in Settings, and only once per press: a link that arrives at any other time is refused with a warning, and a second consent page opened meanwhile cannot be approved after the first. The page also names the application and the destination host and warns when the destination is a program on your computer. Approve only connections you just started yourself.
-- **Proxy configuration becomes part of the security.** If `/oauth/authorize` is reachable without the login, the e-mail header can be forged; without `SP_PROXY_SECRET`, the same holds for anyone who reaches the container port without Caddy. The [checklist](#hosting-behind-caddy-and-oauth2-proxy) tests both.
+- **Proxy configuration becomes part of the security.** If `/oauth/authorize` is reachable without the login, the e-mail header can be forged; the proxy secret (`SP_PROXY_SECRET`, required hosted) keeps anyone who reaches the container port without Caddy from doing the same. The [checklist](#hosting-behind-caddy-and-oauth2-proxy) tests both.
 
 What neither protects against:
 

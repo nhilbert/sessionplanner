@@ -1,7 +1,7 @@
 /**
  * Session Planner server – one process: JSON API + SQLite + live updates + (after `npm run build`) the web UI.
  * Binds to 127.0.0.1 unless SP_HOST says otherwise (0.0.0.0 inside the container, which is reachable
- * only through the reverse proxy with its login).
+ * only through the reverse proxy with its login: bound beyond loopback it starts only hosted, or with SP_NO_LOGIN=1).
  *
  *   npm run dev    Vite dev server (UI) + this server (API)
  *   npm start      this server serving dist/ on http://127.0.0.1:5175
@@ -11,7 +11,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { serve } from '@hono/node-server'
-import { createRuntime, RefusedStart, type Runtime } from './runtime.ts'
+import { createRuntime, RefusedStart, refuseOpenStart, type Runtime } from './runtime.ts'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 
@@ -30,6 +30,7 @@ const hasUi = existsSync(path.join(DIST, 'index.html'))
 
 let runtime: Runtime
 try {
+  refuseOpenStart({ host: HOST, publicUrl: PUBLIC_URL, noLogin: process.env.SP_NO_LOGIN === '1' })
   runtime = createRuntime({
     dataDir: process.env.SP_DATA_DIR || 'data',
     publicUrl: PUBLIC_URL,

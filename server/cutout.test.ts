@@ -37,6 +37,15 @@ describe('reading a PNG', () => {
     expect(decodePng(pngHolding(1, 1, Buffer.alloc(6)))).toBeNull()
   })
 
+  it('refuses a header too short to hold the size, instead of throwing', () => {
+    const png = pngHolding(1, 1, Buffer.alloc(5))
+    // the IHDR chunk says 13 bytes; cut it to 4 and keep the file well-formed around it
+    const short = Buffer.concat([png.subarray(0, 8), Buffer.from([0, 0, 0, 4]), Buffer.from('IHDR', 'latin1'), Buffer.alloc(4, 1), Buffer.alloc(4)])
+    expect(() => decodePng(short)).not.toThrow()
+    expect(decodePng(short)).toBeNull()
+    expect(cutoutPng(short)).toBeNull()
+  })
+
   it('refuses data that unpacks to less, and reads what is exactly right', () => {
     expect(decodePng(pngHolding(1, 1, Buffer.alloc(4)))).toBeNull()
     expect(decodePng(pngHolding(1, 1, Buffer.from([0, 10, 20, 30, 255])))).toEqual({ width: 1, height: 1, rgba: new Uint8Array([10, 20, 30, 255]) })
