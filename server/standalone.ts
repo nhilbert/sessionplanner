@@ -25,9 +25,9 @@ import type { ItemKind, Worksheet, WorkshopState } from '../src/domain/types.ts'
  * of a container query: no SVG frame (Safari places boxes in a foreignObject wrongly) and no `zoom` (it lays text
  * out again). Printed, every slide or page is a page of paper of its size.
  *
- * Only what the participants of a workshop see in the room leaves here: slides, worksheets, the plan's titles and
- * times. Never the facilitation notes, the lead, the method, the material or the members: the worksheets' facts
- * block, which names method and material, stays empty.
+ * Only what the participants of a workshop see leaves here: slides, worksheets, the plan's titles, times and short
+ * descriptions (what the public agenda shows by default). Never the facilitation notes, the lead, the method, the
+ * material, the goals or the members: the worksheets' facts block, which names method and material, stays empty.
  */
 
 export interface StandaloneSources {
@@ -348,6 +348,8 @@ export interface AgendaRow {
   /** HH:mm; a marker has no end. */
   start: string
   end?: string
+  /** The step's short description, as the public agenda shows it; none where it has none. */
+  description?: string
   /** The step's id; none for a group heading. */
   itemId?: string
 }
@@ -360,7 +362,7 @@ export interface AgendaDay {
   rows: AgendaRow[]
 }
 
-/** The plan of every day with its computed times: titles of groups and steps, no notes and nothing of their contents. */
+/** The plan of every day with its computed times: titles of groups and steps and the steps' short descriptions, as the public agenda shows them; no notes, no goals. */
 export function agendaOf(state: WorkshopState, lang: Lang = 'de'): AgendaDay[] {
   return sortedDays(state.days).map((day) => {
     const schedule = scheduleDay(day.startMin, day.endMin, itemsIn(state, day.id))
@@ -377,7 +379,8 @@ export function agendaOf(state: WorkshopState, lang: Lang = 'de'): AgendaDay[] {
         if (!slot || item.kind === 'note') continue
         last = Math.max(last, slot.end)
         const title = item.title || (item.kind === 'break' ? WORDS[lang].breakTitle : '')
-        rows.push({ kind: item.kind, title, start: formatTime(slot.start), ...(item.kind === 'marker' ? {} : { end: formatTime(slot.end) }), itemId: item.id })
+        const description = item.description.trim()
+        rows.push({ kind: item.kind, title, start: formatTime(slot.start), ...(item.kind === 'marker' ? {} : { end: formatTime(slot.end) }), ...(description ? { description } : {}), itemId: item.id })
       }
     }
     return { id: day.id, date: day.date, start: formatTime(day.startMin), end: rows.length ? formatTime(last) : null, rows }

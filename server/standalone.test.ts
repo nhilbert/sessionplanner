@@ -18,7 +18,7 @@ afterEach(() => {
 // a 1×1 PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const PIC = 'c'.repeat(64)
-const SECRET = ['GEHEIM-NOTIZ', 'GEHEIM-METHODE', 'GEHEIM-LEITUNG', 'GEHEIM-MATERIAL', 'GEHEIM-ZIEL', 'GEHEIM-BESCHREIBUNG', 'gast@example.com']
+const SECRET = ['GEHEIM-NOTIZ', 'GEHEIM-METHODE', 'GEHEIM-LEITUNG', 'GEHEIM-MATERIAL', 'GEHEIM-ZIEL', 'gast@example.com']
 
 const sheet = (over: Partial<Worksheet> = {}): Worksheet => ({
   id: 'w1',
@@ -33,7 +33,7 @@ const sheet = (over: Partial<Worksheet> = {}): Worksheet => ({
 })
 
 function item(over: Partial<Item> & Pick<Item, 'id' | 'dayId' | 'position'>, workshopId: string): Item {
-  return { workshopId, groupId: null, kind: 'block', title: '', description: 'GEHEIM-BESCHREIBUNG', duration: 30, fixedStart: null, goal: 'GEHEIM-ZIEL', method: 'GEHEIM-METHODE', lead: 'GEHEIM-LEITUNG', notes: 'GEHEIM-NOTIZ', materials: [{ id: 'm1', label: 'GEHEIM-MATERIAL', qty: 1 }], attachmentIds: [], printRules: {}, groups: 1, slides: [], worksheets: [], categoryId: null, color: null, ...over }
+  return { workshopId, groupId: null, kind: 'block', title: '', description: 'Kurz erklärt', duration: 30, fixedStart: null, goal: 'GEHEIM-ZIEL', method: 'GEHEIM-METHODE', lead: 'GEHEIM-LEITUNG', notes: 'GEHEIM-NOTIZ', materials: [{ id: 'm1', label: 'GEHEIM-MATERIAL', qty: 1 }], attachmentIds: [], printRules: {}, groups: 1, slides: [], worksheets: [], categoryId: null, color: null, ...over }
 }
 
 function setup() {
@@ -167,9 +167,11 @@ describe('the agenda and the outline', () => {
       ['break', 'Pause', '09:45', '10:00'],
       ['block', 'Reflexion', '10:00', '11:00'],
     ])
+    // the short description, as the public agenda shows it
+    expect(d.rows[0].description).toBe('Kurz erklärt')
   })
 
-  it('never carry notes, lead, method, material, goal, description or members', () => {
+  it('never carry notes, lead, method, material, goal or members', () => {
     const { src, id } = setup()
     const outline = JSON.stringify(outlineOf(src, id))
     const files = deckFile(src, id, outlineOf(src, id)!.slides.map((s) => s.key))!.html + sheetFile(src, id, 'w1')!.html
