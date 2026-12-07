@@ -56,9 +56,10 @@ const CALLER_NAMES = Object.keys(CALLERS) as Caller[]
  * - `signed-in`: anybody the login lets in, shared workshop or not.
  * - `workshop-view`, `workshop-edit`: the owner and the guests of that workshop, or those of them who may edit.
  * - `library-view`: the owner and the guests with the library switched on in a workshop, to read it.
+ * - `theme-view`: the owner and the guests of a workshop that shows in that theme (access.ts, visibleThemes).
  * - `owner`: the owner only.
  */
-type Access = 'public' | 'link' | 'agent' | 'approver' | 'signed-in' | 'workshop-view' | 'workshop-edit' | 'library-view' | 'owner'
+type Access = 'public' | 'link' | 'agent' | 'approver' | 'signed-in' | 'workshop-view' | 'workshop-edit' | 'library-view' | 'theme-view' | 'owner'
 type Answer = 'through' | number
 
 const each = (answer: Answer) => Object.fromEntries(CALLER_NAMES.map((who) => [who, answer])) as Record<Caller, Answer>
@@ -74,6 +75,8 @@ const RULES: Record<Access, Record<Caller, Answer>> = {
   'workshop-view': { ...NO_LOGIN, outsider: 404, viewer: 'through', editor: 'through', owner: 'through' },
   'workshop-edit': { ...NO_LOGIN, outsider: 404, viewer: 403, editor: 'through', owner: 'through' },
   'library-view': { ...NO_LOGIN, outsider: 403, viewer: 'through', editor: 'through', owner: 'through' },
+  // A theme is often a client's branding: one no workshop of theirs shows in answers to a guest as if it did not exist.
+  'theme-view': { ...NO_LOGIN, outsider: 404, viewer: 'through', editor: 'through', owner: 'through' },
   owner: { ...NO_LOGIN, outsider: 403, viewer: 403, editor: 403, owner: 'through' },
 }
 
@@ -146,9 +149,10 @@ const ROUTES: Route[] = [
   { route: 'GET /api/workshops', access: 'signed-in' },
   { route: 'GET /api/settings', access: 'signed-in' },
   { route: 'GET /api/settings/logo', access: 'signed-in' },
+  // The list for everybody, narrowed for a guest to the themes of their workshops (app.test.ts); those themes themselves as below.
   { route: 'GET /api/themes', access: 'signed-in' },
-  { route: 'GET /api/themes/:id/pool', access: 'signed-in' },
-  { route: 'GET /api/themes/:name/*', access: 'signed-in' },
+  { route: 'GET /api/themes/:id/pool', access: 'theme-view' },
+  { route: 'GET /api/themes/:name/*', access: 'theme-view' },
 
   // A workshop and what hangs on it
   { route: 'GET /api/workshops/:id', access: 'workshop-view' },
@@ -322,6 +326,8 @@ async function fixture(): Promise<{ app: App; records: Records }> {
 
   const { deck } = await made<{ deck: { id: string } }>('/api/decks', { title: 'Deck', slides: [] })
   const theme = await made<{ id: string }>('/api/themes', { name: 'Marke' })
+  // The guests' workshop shows in it, so they see it (theme-view); the outsider does not.
+  await made(`/api/workshops/${workshop.id}/ops`, { clientId: 'c', ops: [{ op: 'set', entity: 'workshop', id: workshop.id, fields: { theme: theme.id } }] })
   await made(`/api/themes/${theme.id}/pool`, { hash, kind: 'picture' })
   await made(`/api/themes/${theme.id}/logo`, pictureForm())
   await made(`/api/themes/${theme.id}/files`, form({ file: picture(), path: 'mark.jpg' }))
