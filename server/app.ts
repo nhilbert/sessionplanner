@@ -16,7 +16,7 @@ import type { Context } from 'hono'
 import { listThemes, THEME_NAME } from './themes.ts'
 import { BadRequest, isThemeId, parseTags, safeMime, validateDeck, validateDeckPatch, validateDuplicate, validateFileName, validateLibraryBatch, validateLibraryEntry, validateMember, validateNewWorkshop, validateOps, validatePoolEntry, validatePoolKind, validatePoolPatch, validateLive, validatePresent, validatePrintPackage, validateSettings, validateSlideTemplate, validateTheme, validateThemeFilePath, validateThemePatch, validEmail } from './validate.ts'
 import { DARK_TOKENS, DEFAULT_TOKENS, type PoolKind, themeCss, themeFileUrls, themeIdFrom, themeLogoUrl } from '../src/domain/theme.ts'
-import { cutoutPng, darkCutoutPng } from './cutout.ts'
+import { cutoutOffThread, darkCutoutOffThread } from './cutoutJobs.ts'
 import { StorageBudget, StorageFull } from './budget.ts'
 import { copyEntryFiles, copyToLibrary, emptyTrash, MAX_WORKSHOP_FILES, removeFiles } from './files.ts'
 import { filePaths, themeFolderFile } from './storage.ts'
@@ -739,10 +739,11 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
       await mkdir(assetsDir, { recursive: true })
       await writeFile(assetPath(hash), data)
       const asset = known ?? repo.addAsset({ hash, mime, size: data.length })
-      // An illustration on a flat background gets its cut-out, stored next to it as an asset of its own, once. Without room the picture stands as it is.
+      // An illustration on a flat background gets its cut-out, stored next to it as an asset of its own, once. Without room,
+      // or with too many cut-outs waiting (server/cutoutJobs.ts), the picture stands as it is.
       let cutout = repo.getCutout(hash)?.hash ?? null
       if (!cutout && !known && mime === 'image/png' && !asset.cutoutOf) {
-        const cut = cutoutPng(data)
+        const cut = await cutoutOffThread(data)
         const cutRoom = cut && budget.hold(cut.length)
         if (cut && cutRoom && typeof cutRoom !== 'string') {
           try {
@@ -785,7 +786,8 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
       const dark = await readFile(darkAssetPath(hash)).catch(() => null)
       if (dark) data = dark
       else {
-        const made = darkCutoutPng(data)
+        // Made off the main thread; with too many waiting, the picture goes out light this once and is made next time.
+        const made = await darkCutoutOffThread(data)
         if (made) {
           await mkdir(darkAssetsDir, { recursive: true })
           await writeFile(darkAssetPath(hash), made)
@@ -842,7 +844,7 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
       const original = asset.cutoutOf && repo.getAsset(asset.cutoutOf) ? asset.cutoutOf : asset.hash
       if (!current.has(original)) {
         const data = await readFile(assetPath(original)).catch(() => null)
-        const cut = data && cutoutPng(data)
+        const cut = data && (await cutoutOffThread(data, { wait: true }))
         const known = cut ? repo.getAsset(createHash('sha256').update(cut).digest('hex')) : null
         current.set(original, cut ? await storeCutout(original, cut) : null)
         if (cut && !known) made++

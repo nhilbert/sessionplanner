@@ -16,6 +16,24 @@ const BACKUP_CHECK_MS = 60 * 60 * 1000
 /** Start-up was refused because of its configuration: the message says what to set, a stack trace would add nothing. */
 export class RefusedStart extends Error {}
 
+/** Addresses a server bound to them can be reached at from this computer only. */
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1'])
+
+/**
+ * Refuses a start that would let everybody in. Without the hosted setting (SP_PUBLIC_URL with its owners and proxy
+ * secret) nobody logs in and every caller is the owner, which is safe only while no other machine reaches the port;
+ * the guard's check of the Host header is no protection, as the caller writes that header. So a server bound beyond
+ * loopback (the container's 0.0.0.0) has to be hosted, or say so with SP_NO_LOGIN=1: a container on one computer
+ * whose port is published on 127.0.0.1 only. (Security review 2026-12-07; before, this started open.)
+ */
+export function refuseOpenStart({ host, publicUrl, noLogin }: { host: string; publicUrl?: URL; noLogin?: boolean }): void {
+  if (LOOPBACK.has(host) || publicUrl || noLogin) return
+  throw new RefusedStart(
+    `SP_HOST=${host} lets other machines reach this server, but without SP_PUBLIC_URL (with SP_OWNERS and SP_PROXY_SECRET) nobody logs in and every caller is the owner. ` +
+      'Host it behind the login proxy (docs/mcp.md, Hosting), or, for a container on this computer whose port is published on 127.0.0.1 only, set SP_NO_LOGIN=1.',
+  )
+}
+
 export interface RuntimeOptions extends GuardOptions, Pick<AppOptions, 'staticDir' | 'guestsFile' | 'linkToken' | 'basePath'> {
   /** Holds everything of this runtime: sessions.db, backups/, files/ and themes/. Two runtimes never share one. */
   dataDir: string
@@ -56,9 +74,8 @@ export function createRuntime({ dataDir, publicUrl, owners, ownerHeader, proxySe
   if (publicUrl && !owners.length) throw new RefusedStart('SP_PUBLIC_URL is set but SP_OWNERS is empty: name the e-mail address(es) the login lets in.')
   // OAuth announces addresses at the root of the host, which is not where this app would be.
   if (basePath && mcpOAuth) throw new RefusedStart('OAuth for the MCP endpoint does not work under a base path: leave out one of them.')
-  if (publicUrl && !proxySecret) {
-    console.warn('SP_PROXY_SECRET is not set: the login e-mail header is trusted from anyone who reaches this port. Set it here and in the reverse proxy (docs/mcp.md, Hosting).')
-  }
+  // Without the secret the login's e-mail header would count from anyone who reaches the port past the proxy (2026-12-07; before, a warning).
+  if (publicUrl && !proxySecret) throw new RefusedStart('SP_PUBLIC_URL is set but SP_PROXY_SECRET is not: without it the login e-mail header counts from anyone who reaches this port. Set the same value here and in the reverse proxy (docs/mcp.md, Hosting).')
 
   const { dbFile, backupDir, filesDir, themesDir } = dataPaths(dataDir)
   const db = openDb(dbFile)
