@@ -350,6 +350,10 @@ export interface AgendaRow {
   end?: string
   /** The step's short description, as the public agenda shows it; none where it has none. */
   description?: string
+  /** The step's goal, which the public agenda shows when its link says so; none where it has none. */
+  goal?: string
+  /** A step under the group heading before it; the group heading's end is the end of its last step. */
+  inGroup?: true
   /** The step's id; none for a group heading. */
   itemId?: string
 }
@@ -362,7 +366,10 @@ export interface AgendaDay {
   rows: AgendaRow[]
 }
 
-/** The plan of every day with its computed times: titles of groups and steps and the steps' short descriptions, as the public agenda shows them; no notes, no goals. */
+/**
+ * The plan of every day with its computed times: titles of groups and steps, the steps' short descriptions and goals,
+ * what the public agenda can show; no notes. The program that shows it chooses what of it to show.
+ */
 export function agendaOf(state: WorkshopState, lang: Lang = 'de'): AgendaDay[] {
   return sortedDays(state.days).map((day) => {
     const schedule = scheduleDay(day.startMin, day.endMin, itemsIn(state, day.id))
@@ -370,9 +377,15 @@ export function agendaOf(state: WorkshopState, lang: Lang = 'de'): AgendaDay[] {
     let last = day.startMin
     for (const e of entriesIn(state, day.id)) {
       const items = e.type === 'group' ? e.items : [e.item]
+      let headed = false
       if (e.type === 'group') {
-        const first = items.find((i) => schedule.slots[i.id] && i.kind !== 'note')
-        if (first && e.group.title.trim()) rows.push({ kind: 'group', title: e.group.title, start: formatTime(schedule.slots[first.id].start) })
+        const shown = items.filter((i) => schedule.slots[i.id] && i.kind !== 'note')
+        if (shown.length && e.group.title.trim()) {
+          headed = true
+          const start = Math.min(...shown.map((i) => schedule.slots[i.id].start))
+          const end = Math.max(...shown.map((i) => schedule.slots[i.id].end))
+          rows.push({ kind: 'group', title: e.group.title, start: formatTime(start), end: formatTime(end) })
+        }
       }
       for (const item of items) {
         const slot = schedule.slots[item.id]
@@ -380,7 +393,17 @@ export function agendaOf(state: WorkshopState, lang: Lang = 'de'): AgendaDay[] {
         last = Math.max(last, slot.end)
         const title = item.title || (item.kind === 'break' ? WORDS[lang].breakTitle : '')
         const description = item.description.trim()
-        rows.push({ kind: item.kind, title, start: formatTime(slot.start), ...(item.kind === 'marker' ? {} : { end: formatTime(slot.end) }), ...(description ? { description } : {}), itemId: item.id })
+        const goal = item.goal.trim()
+        rows.push({
+          kind: item.kind,
+          title,
+          start: formatTime(slot.start),
+          ...(item.kind === 'marker' ? {} : { end: formatTime(slot.end) }),
+          ...(description ? { description } : {}),
+          ...(goal && item.kind === 'block' ? { goal } : {}),
+          ...(headed ? { inGroup: true as const } : {}),
+          itemId: item.id,
+        })
       }
     }
     return { id: day.id, date: day.date, start: formatTime(day.startMin), end: rows.length ? formatTime(last) : null, rows }
@@ -390,6 +413,8 @@ export function agendaOf(state: WorkshopState, lang: Lang = 'de'): AgendaDay[] {
 export interface Outline {
   id: string
   title: string
+  /** The workshop's goal, which the public agenda shows in its head when its link says so; none where it has none. */
+  goal?: string
   /** The first and last day. */
   dates: string[]
   theme: string
@@ -412,6 +437,7 @@ export function outlineOf(src: StandaloneSources, workshopId: string, lang: Lang
   return {
     id: state.workshop.id,
     title: state.workshop.title,
+    ...(state.workshop.goal.trim() ? { goal: state.workshop.goal.trim() } : {}),
     dates: days.length ? [days[0].date, days[days.length - 1].date] : [],
     theme: look.id,
     slides: deckWithDays(src, state, look, lang)
