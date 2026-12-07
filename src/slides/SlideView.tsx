@@ -1,6 +1,5 @@
 import { type ComponentProps, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { buildOf } from '@/domain/build'
-import { esc, normalizeSlideHtml, renderSlideHtml } from '@/domain/slides'
+import { type Chrome, hostSlide } from '@/domain/host'
 import { type AssetGround, type AssetScope, api, assetUrl } from '@/api'
 import { cx } from '@/components/ui'
 import { useThemes } from '@/store/useThemes'
@@ -17,7 +16,7 @@ import '@fontsource/lato/400-italic.css'
 import '@fontsource/lato/700.css'
 import '@fontsource/lato/900.css'
 
-export type { AssetScope }
+export type { AssetScope, Chrome }
 
 /** The theme a workshop's slides use: its own, else the settings' default, else the built-in one. */
 export const themeOf = (workshop: { theme: string }, settings: { theme: string }): string => workshop.theme || settings.theme || 'default'
@@ -79,27 +78,9 @@ export function applyThemeCss(id: string, css: string | null) {
   if (style.textContent !== css) style.textContent = css
 }
 
-/**
- * The markup the host renders: sanitised again and cut to its one root (slides stored before the cut may carry
- * more), pictures resolved, the footer line of themes that show one.
- */
-export interface Chrome {
-  label: string
-  n: number
-  /** The section tracker ("Teil 2 von 5"), when the deck has parts. */
-  part?: string
-}
-
+/** The markup the host renders (src/domain/host.ts), with the pictures served by the app. */
 export function hostHtml(html: string, scope: AssetScope, chrome?: Chrome, ground: AssetGround = 'light', staged = false): string {
-  const clean = normalizeSlideHtml(html)
-  // where the slide is shown stage by stage, its units are numbered (src/domain/build.ts); elsewhere it stands whole
-  let out = renderSlideHtml(staged ? buildOf(clean).html : clean, (hash) => assetUrl(scope, hash, ground))
-  if (chrome) {
-    const footer = `<footer class="chrome"><span>${esc(chrome.label)}</span>${chrome.part ? `<span class="part">${esc(chrome.part)}</span>` : ''}<span>${chrome.n}</span></footer>`
-    const at = out.lastIndexOf('</section>')
-    out = at === -1 ? out + footer : out.slice(0, at) + footer + out.slice(at)
-  }
-  return out
+  return hostSlide(html, (hash) => assetUrl(scope, hash, ground), chrome, staged)
 }
 
 /**
