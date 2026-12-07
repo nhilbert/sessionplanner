@@ -8,7 +8,7 @@ import { Repo } from './repo.ts'
 import { Hub } from './hub.ts'
 import { createApp } from './app.ts'
 import { mcpRoutes } from './mcp.ts'
-import { OAuthServer, type OAuthConfig } from './oauth.ts'
+import { OAuthServer, REGISTRATIONS_PER_ADDRESS, type OAuthConfig } from './oauth.ts'
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
 
@@ -37,8 +37,8 @@ const pkce = () => {
   return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') }
 }
 
-async function register(app: ReturnType<typeof setup>['app'], redirect_uris = [CALLBACK]) {
-  const res = await app.request('/oauth/register', { method: 'POST', headers: { ...LOCAL, 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Claude', redirect_uris }) })
+async function register(app: ReturnType<typeof setup>['app'], redirect_uris = [CALLBACK], from?: string) {
+  const res = await app.request('/oauth/register', { method: 'POST', headers: { ...LOCAL, 'content-type': 'application/json', ...(from ? { 'x-forwarded-for': from } : {}) }, body: JSON.stringify({ client_name: 'Claude', redirect_uris }) })
   return { status: res.status, body: (await res.json()) as { client_id: string } }
 }
 
@@ -179,9 +179,22 @@ describe('OAuth for /mcp', () => {
     expect((await authorize(lan.app, reg.body.client_id, pkce().challenge)).status).toBe(403)
   })
 
-  it('keeps registration open under a flood by dropping the oldest idle clients', async () => {
+  it('turns away a flood from one address, and the client registered before it signs in', async () => {
     const ctx = setup()
-    for (let i = 0; i < 205; i++) await register(ctx.app)
+    const { body } = await register(ctx.app, [CALLBACK], '203.0.113.9')
+    for (let i = 0; i < REGISTRATIONS_PER_ADDRESS; i++) expect((await register(ctx.app, [CALLBACK], '198.51.100.7')).status).toBe(201)
+    const refused = await register(ctx.app, [CALLBACK], '198.51.100.7')
+    expect(refused.status).toBe(429)
+    // the address the proxy names last counts: what a client put before it does not help
+    expect((await register(ctx.app, [CALLBACK], '192.0.2.1, 198.51.100.7')).status).toBe(429)
+    // another address still registers, and the first client still signs in
+    expect((await register(ctx.app, [CALLBACK], '198.51.100.8')).status).toBe(201)
+    expect((await authorize(ctx.app, body.client_id, pkce().challenge)).status).toBe(302)
+  })
+
+  it('keeps registration open under a flood from many addresses by dropping the oldest idle clients', async () => {
+    const ctx = setup()
+    for (let i = 0; i < 205; i++) await register(ctx.app, [CALLBACK], `10.0.${i >> 8}.${i & 255}`)
     const { status, body } = await register(ctx.app)
     expect(status).toBe(201)
     expect((await authorize(ctx.app, body.client_id, pkce().challenge)).status).toBe(302)
@@ -192,7 +205,7 @@ describe('OAuth for /mcp', () => {
     const { body } = await register(ctx.app)
     const { verifier, challenge } = pkce()
     const { url } = await authorize(ctx.app, body.client_id, challenge)
-    for (let i = 0; i < 205; i++) await register(ctx.app)
+    for (let i = 0; i < 205; i++) await register(ctx.app, [CALLBACK], `10.0.${i >> 8}.${i & 255}`)
     const code = new URL(url!).searchParams.get('code')!
     const res = await ctx.app.request('/oauth/token', form({ grant_type: 'authorization_code', code, redirect_uri: CALLBACK, client_id: body.client_id, code_verifier: verifier }))
     expect(res.status).toBe(200)

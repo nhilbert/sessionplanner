@@ -21,6 +21,8 @@
   --mark: var(--paper-accent, var(--accent-deep, var(--ink)));
   --gap: 6mm;
   width: var(--w); height: var(--h); box-sizing: border-box; position: relative; overflow: hidden;
+  /* nothing of a page reaches beyond it, not even a fixed box (overflow does not hold that one): a page cannot cover the window it is shown in */
+  contain: paint;
   background: #fff; color: var(--ink);
   font: 400 11pt/1.38 var(--font-body, system-ui), system-ui, sans-serif; -webkit-font-smoothing: antialiased;
   padding: var(--m-top) var(--m-right) var(--m-bottom) var(--m-left);

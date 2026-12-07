@@ -6,7 +6,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { openDb } from './db.ts'
 import { Repo } from './repo.ts'
 import { Hub } from './hub.ts'
-import { createApp, PRESENT_HOURS, type QUOTAS } from './app.ts'
+import { createApp, MAX_LOGO, PRESENT_HOURS, type QUOTAS } from './app.ts'
 import { MAX_ATTACHMENT } from '../src/domain/attachments.ts'
 import { decodePng, encodePng } from './cutout.ts'
 import { createHash } from 'node:crypto'
@@ -595,6 +595,23 @@ describe('the storage of a set of data', () => {
     expect((await file(app, `/api/themes/${theme.id}/files`, '123', 'a.png', 'POST', { path: 'a.png' })).status).toBe(413)
     expect((await file(app, `/api/themes/${theme.id}/files`, '12', 'a.png', 'POST', { path: 'a.png' })).status).toBe(201)
     expect((await file(app, `/api/themes/${theme.id}/files`, '1', 'a.png', 'POST', { path: 'a.png' })).status).toBe(201)
+  })
+
+  it('counts the printout logo of the settings as a theme logo: a first one needs its room, a replaced one none', async () => {
+    const logo = () => {
+      const form = new FormData()
+      form.append('file', new File([PNG_LOGO], 'logo.png', { type: 'image/png' }))
+      return form
+    }
+    const PNG_LOGO = new Uint8Array(encodePng({ width: 1, height: 1, rgba: new Uint8Array(4) }))
+    const tight = setup({ quotas: { storage: MAX_LOGO - 1 } })
+    expect((await tight.app.request(`${BASE}/api/settings/logo`, { method: 'POST', headers: { 'x-sp': '1' }, body: logo() })).status).toBe(413)
+    const { app } = setup({ quotas: { storage: MAX_LOGO + 10 } })
+    expect((await app.request(`${BASE}/api/settings/logo`, { method: 'POST', headers: { 'x-sp': '1' }, body: logo() })).status).toBe(200)
+    expect((await app.request(`${BASE}/api/settings/logo`, { method: 'POST', headers: { 'x-sp': '1' }, body: logo() })).status).toBe(200)
+    // with the logo counted, ten bytes are left
+    const entry = await (await json(app, '/api/library', { kind: 'item', title: 'E', data: content })).json()
+    expect((await file(app, `/api/library/${entry.id}/attachments`, '12345678901')).status).toBe(413)
   })
 
   it('counts a copy of a library entry\'s files in a workshop, and copies nothing that does not fit', async () => {

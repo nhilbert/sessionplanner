@@ -76,8 +76,9 @@ export interface AppOptions extends GuardOptions {
   budget?: StorageBudget
 }
 
-// The built UI loads only its own files; nothing a user typed can run as script.
-const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+// The built UI loads only its own files; nothing a user typed can run as script. Script and plugins named on their
+// own, so that a change to default-src cannot widen them unnoticed.
+const CSP = "default-src 'self'; script-src 'self'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 
 /** A request's JSON body; a missing or malformed one is the client's mistake (400), not the server's. */
 const jsonBody = (c: Context): Promise<unknown> => c.req.json().catch(() => { throw new BadRequest('invalid JSON body') })
@@ -529,9 +530,12 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
     if (!(file instanceof File)) throw new BadRequest('file required')
     if (!LOGO_TYPES.includes(file.type)) throw new BadRequest('png, jpeg, webp or svg only')
     if (file.size > MAX_LOGO) return c.json({ error: 'too_large' }, 413)
-    await mkdir(filesDir, { recursive: true })
-    await writeFile(logoPath, Buffer.from(await file.arrayBuffer()))
-    return c.json(repo.saveSettings({ ...repo.getSettings(), logo: { mime: file.type, updatedAt: new Date().toISOString() } }))
+    // Counted as a theme's logo is: a first one takes room, a replaced one none (storedBytes counts it at MAX_LOGO).
+    return withRoom(c, repo.getSettings().logo ? 0 : MAX_LOGO, undefined, async () => {
+      await mkdir(filesDir, { recursive: true })
+      await writeFile(logoPath, Buffer.from(await file.arrayBuffer()))
+      return c.json(repo.saveSettings({ ...repo.getSettings(), logo: { mime: file.type, updatedAt: new Date().toISOString() } }))
+    })
   })
   app.get('/api/settings/logo', allow('signed-in'), async (c) => {
     const logo = repo.getSettings().logo

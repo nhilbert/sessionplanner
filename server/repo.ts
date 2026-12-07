@@ -569,7 +569,8 @@ export class Repo {
       sum('SELECT COALESCE(SUM(size), 0) AS n FROM library_attachments') +
       sum('SELECT COALESCE(SUM(size), 0) AS n FROM assets') +
       sum("SELECT COALESCE(SUM(json_extract(f.value, '$.size')), 0) AS n FROM themes, json_each(themes.files) f") +
-      logoBytes * sum('SELECT COUNT(logo) + COUNT(logo_light) AS n FROM themes')
+      logoBytes * sum('SELECT COUNT(logo) + COUNT(logo_light) AS n FROM themes') +
+      (this.getSettings().logo ? logoBytes : 0)
     )
   }
 
