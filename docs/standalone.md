@@ -7,11 +7,11 @@ A workshop's slides, worksheets and agenda, built on the server for another prog
 - `outlineOf(sources, workshopId)`: what the workshop offers. Its title and dates, its theme, every slide of the deck as the app presents it (title, agenda and break slides included, no divider slides) with its key, its place, its title, its step and day; the worksheets of the placed steps; the agenda. Each slide and sheet carries a `version`, the agenda an `agendaVersion`, the theme a `themeVersion`: a host tells a change by them without fetching the files.
 - `deckFile(sources, workshopId, keys)`: one HTML file of the chosen slides, in the deck's order. Each slide keeps the footer line of its place in the whole deck, so "slide 23" means the same here as in the room.
 - `sheetFile(sources, workshopId, worksheetId)`: one HTML file of a worksheet on a placed step, with the host's footer (date of the last change, page numbers, the print logo of the theme or the owner).
-- `agendaOf(state)`: every day with its computed times; groups with a title, blocks, breaks and markers, no notes.
+- `agendaOf(state)`: every day with its computed times; groups with a title, blocks, breaks and markers with their short descriptions (as the public agenda shows them by default), no notes.
 
 ## What never leaves
 
-Facilitation notes, the lead, the method, the material, the goal, the description, the members and anything of the parking lot. The worksheets' facts block names method and material, so it stays empty in a file. Tests: `server/standalone.test.ts`.
+Facilitation notes, the lead, the method, the material, the goals, the members and anything of the parking lot. The worksheets' facts block names method and material, so it stays empty in a file. Tests: `server/standalone.test.ts`.
 
 ## How the files are made
 
