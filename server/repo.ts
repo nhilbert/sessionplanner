@@ -279,6 +279,19 @@ export class Repo {
     return !!this.db.prepare('SELECT 1 FROM workshops WHERE id = ? AND deleted_at IS NULL').get(id)
   }
 
+  /** The theme a workshop shows in: its own, else the settings' default, else the built-in one (src/slides/SlideView.tsx, themeOf). */
+  workshopTheme(id: string): string {
+    const r = this.db.prepare('SELECT theme FROM workshops WHERE id = ?').get(id) as Row | undefined
+    return (r?.theme as string | null) || this.getSettings().theme || 'default'
+  }
+
+  /** The themes the workshops shared with `guest` (an e-mail) show in; those in the trash left out. */
+  guestThemes(guest: string): string[] {
+    const rows = this.db.prepare('SELECT DISTINCT theme FROM workshops WHERE deleted_at IS NULL AND id IN (SELECT workshop_id FROM members WHERE email = ?)').all(guest) as Row[]
+    const fallback = this.getSettings().theme || 'default'
+    return [...new Set(rows.map((r) => (r.theme as string | null) || fallback))]
+  }
+
   loadWorkshop(id: string): WorkshopState | null {
     return this.hasWorkshop(id) ? this.workshopState(id) : null
   }
@@ -851,11 +864,14 @@ export class Repo {
     return (this.db.prepare('SELECT * FROM assets ORDER BY created_at, hash').all() as Row[]).map(toAsset)
   }
 
-  /** Whether a slide of this workshop shows the asset (or its original or cut-out), or a theme's pool holds it: what a guest of the workshop may load. */
-  assetInWorkshop(workshopId: string, hash: string): boolean {
+  /**
+   * Whether a slide of this workshop shows the asset (or its original or cut-out), or a theme's pool holds it: what a
+   * guest of the workshop may load. `pool` narrows the pools to one theme's (a guest: the workshop's own); without it any pool counts.
+   */
+  assetInWorkshop(workshopId: string, hash: string, pool?: string): boolean {
     const pair = this.assetPair(hash)
     const hashes = pair ? [pair.original, ...(pair.cutout ? [pair.cutout] : [])] : [hash]
-    return hashes.some((h) => !!this.db.prepare('SELECT 1 FROM items WHERE workshop_id = ? AND (slides LIKE ? OR worksheets LIKE ?) LIMIT 1').get(workshopId, `%asset:${h}%`, `%asset:${h}%`) || !!this.db.prepare('SELECT 1 FROM workshops WHERE id = ? AND pictures LIKE ? LIMIT 1').get(workshopId, `%${h}%`) || this.assetInPool(h))
+    return hashes.some((h) => !!this.db.prepare('SELECT 1 FROM items WHERE workshop_id = ? AND (slides LIKE ? OR worksheets LIKE ?) LIMIT 1').get(workshopId, `%asset:${h}%`, `%asset:${h}%`) || !!this.db.prepare('SELECT 1 FROM workshops WHERE id = ? AND pictures LIKE ? LIMIT 1').get(workshopId, `%${h}%`) || this.assetInPool(h, pool))
   }
 
   /** Notes the pictures as held by the workshop. */
@@ -863,16 +879,16 @@ export class Repo {
     for (const hash of hashes) this.db.prepare('INSERT OR IGNORE INTO workshop_assets (workshop_id, hash) VALUES (?, ?)').run(workshopId, hash)
   }
 
-  /** Whether a guest of the workshop may place the picture: it shows it now, has held it or its original or cut-out, or a theme's pool offers it. */
-  assetKnownTo(workshopId: string, hash: string): boolean {
+  /** Whether a guest of the workshop may place the picture: it shows it now, has held it or its original or cut-out, or a theme's pool offers it (`pool`: as in assetInWorkshop). */
+  assetKnownTo(workshopId: string, hash: string, pool?: string): boolean {
     const pair = this.assetPair(hash)
     const hashes = pair ? [pair.original, ...(pair.cutout ? [pair.cutout] : [])] : [hash]
-    return this.assetInWorkshop(workshopId, hash) || hashes.some((h) => !!this.db.prepare('SELECT 1 FROM workshop_assets WHERE workshop_id = ? AND hash = ?').get(workshopId, h))
+    return this.assetInWorkshop(workshopId, hash, pool) || hashes.some((h) => !!this.db.prepare('SELECT 1 FROM workshop_assets WHERE workshop_id = ? AND hash = ?').get(workshopId, h))
   }
 
-  /** Whether a theme's pool holds the asset. */
-  assetInPool(hash: string): boolean {
-    return !!this.db.prepare('SELECT 1 FROM theme_assets WHERE hash = ? LIMIT 1').get(hash)
+  /** Whether a theme's pool holds the asset: that theme's, or any. */
+  assetInPool(hash: string, theme?: string): boolean {
+    return theme === undefined ? !!this.db.prepare('SELECT 1 FROM theme_assets WHERE hash = ? LIMIT 1').get(hash) : !!this.db.prepare('SELECT 1 FROM theme_assets WHERE hash = ? AND theme_id = ? LIMIT 1').get(hash, theme)
   }
 
   /**

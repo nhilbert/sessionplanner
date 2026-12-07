@@ -99,6 +99,19 @@ export function visibleWorkshops(repo: Repo, user: User): WorkshopSummary[] {
   return user.owner ? repo.listWorkshops() : repo.listWorkshops(user.email ?? '')
 }
 
+/**
+ * The themes a caller sees; null: all of them (the owner). A theme is often a client's branding, so a guest sees only
+ * the built-in one and those their workshops show in (one without a theme of its own shows in the settings' default),
+ * and with the library switched on also the settings' default, in which the library's pages show slides. Another
+ * theme, its files and its pool answer as if it did not exist.
+ */
+export function visibleThemes(repo: Repo, user: User): Set<string> | null {
+  if (user.owner) return null
+  const themes = new Set(['default', ...(user.email ? repo.guestThemes(user.email) : [])])
+  if (libraryAccess(repo, user)) themes.add(repo.getSettings().theme || 'default')
+  return themes
+}
+
 /** Guests plan along; archiving and the branding (theme: slides and the logo on the printouts) stay with the owner. */
 export function mayApply(access: WorkshopAccess, ops: Op[]): boolean {
   return access === 'owner' || !ops.some((o) => o.op === 'set' && o.entity === 'workshop' && ('archived' in o.fields || 'theme' in o.fields))
@@ -106,15 +119,17 @@ export function mayApply(access: WorkshopAccess, ops: Op[]): boolean {
 
 /**
  * A picture is shown to a workshop's guests because its slides name it, so naming one must not be how a guest gets it:
- * a guest may place only what the workshop holds or has held, what they uploaded to it, what a theme offers all, and
+ * a guest may place only what the workshop holds or has held, what they uploaded to it, what the pool of its theme offers, and
  * (with the library switched on for them here) what the library shows.
  */
 export function mayPlace(repo: Repo, access: WorkshopAccess, workshopId: string, ops: Op[]): boolean {
   if (access === 'owner') return true
   const pictures = picturesIn(ops)
   // What the library shows, a guest with the library switched on here reads there (libraryAccess), and so places: an entry inserted with its slides.
-  const library = access.library && pictures.some((hash) => !repo.assetKnownTo(workshopId, hash)) ? libraryPictures(repo.listLibrary()) : new Set<string>()
-  return pictures.every((hash) => repo.assetKnownTo(workshopId, hash) || repo.pairOf(hash).some((h) => library.has(h)))
+  // Of the pools, only the one of the theme the workshop shows in (visibleThemes).
+  const pool = repo.workshopTheme(workshopId)
+  const library = access.library && pictures.some((hash) => !repo.assetKnownTo(workshopId, hash, pool)) ? libraryPictures(repo.listLibrary()) : new Set<string>()
+  return pictures.every((hash) => repo.assetKnownTo(workshopId, hash, pool) || repo.pairOf(hash).some((h) => library.has(h)))
 }
 
 const seesNotes = (access: Access) => access.role === 'edit' || access.showNotes

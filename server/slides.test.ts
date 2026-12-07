@@ -137,11 +137,13 @@ describe('slide assets', () => {
 
   it('lists the themes that have a stylesheet and serves their files, nothing outside them', async () => {
     const { app } = setup()
-    expect(await (await app.request(`${BASE}/api/themes`, { headers: H(GUEST) })).json()).toEqual([
+    expect(await (await app.request(`${BASE}/api/themes`, { headers: H() })).json()).toEqual([
       { id: 'default', name: 'default', kind: 'builtin', dark: false },
       { id: 'demo', name: 'demo', kind: 'folder', printLogo: null, dark: false },
     ])
-    const css = await app.request(`${BASE}/api/themes/demo/theme.css`, { headers: H(GUEST) })
+    // a guest sees a folder theme as any other: only where a workshop of theirs shows in it (themes.test.ts)
+    expect((await app.request(`${BASE}/api/themes/demo/theme.css`, { headers: H(GUEST) })).status).toBe(404)
+    const css = await app.request(`${BASE}/api/themes/demo/theme.css`, { headers: H() })
     expect(css.status).toBe(200)
     expect(css.headers.get('content-type')).toContain('text/css')
     expect((await app.request(`${BASE}/api/themes/demo/fonts/x.woff2`, { headers: H() })).headers.get('content-type')).toBe('font/woff2')

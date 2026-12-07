@@ -29,6 +29,14 @@ function setup() {
 
 const post = (app: ReturnType<typeof setup>['app'], url: string, body: unknown, email = OWNER, method = 'POST') => app.request(`${BASE}${url}`, { method, headers: H(email), body: JSON.stringify(body) })
 
+/** A workshop in this theme, shared with the guest: what lets a guest see a theme (access.ts, visibleThemes). Its id. */
+async function sharedIn(app: ReturnType<typeof setup>['app'], theme: string): Promise<string> {
+  const { workshop } = (await (await post(app, '/api/workshops', { title: 'Geteilt', date: '2026-11-10' })).json()) as WorkshopState
+  await post(app, `/api/workshops/${workshop.id}/ops`, { clientId: 'c', ops: [{ op: 'set', entity: 'workshop', id: workshop.id, fields: { theme } }] })
+  await post(app, `/api/workshops/${workshop.id}/members/${GUEST}`, { role: 'view', showNotes: false }, OWNER, 'PUT')
+  return workshop.id
+}
+
 describe('slide themes as data', () => {
   it('refuses an id ending in -light, which would share its logo file with the light logo of another theme', async () => {
     const { app } = setup()
@@ -47,12 +55,17 @@ describe('slide themes as data', () => {
     expect(theme.tokens.colors.accent).toBe('#AA3366')
     expect(theme.tokens.colors.bg).toBe('#FBFAF8')
     expect(theme.tokens.radius).toBe(4)
-    const list = (await (await app.request(`${BASE}/api/themes`, { headers: H(GUEST) })).json()) as { id: string; kind: string; name: string }[]
-    expect(list.map((t) => [t.id, t.kind])).toEqual([
+    const list = async (email: string) => (await (await app.request(`${BASE}/api/themes`, { headers: H(email) })).json()) as { id: string; kind: string; name: string }[]
+    expect((await list(OWNER)).map((t) => [t.id, t.kind])).toEqual([
       ['default', 'builtin'],
       ['demo', 'folder'],
       [theme.id, 'data'],
     ])
+    // A guest sees the built-in theme and those their workshops show in, and nothing of any other.
+    expect((await list(GUEST)).map((t) => t.id)).toEqual(['default'])
+    expect((await app.request(`${BASE}/api/themes/${theme.id}/theme.css`, { headers: H(GUEST) })).status).toBe(404)
+    await sharedIn(app, theme.id)
+    expect((await list(GUEST)).map((t) => t.id)).toEqual(['default', theme.id])
     const css = await app.request(`${BASE}/api/themes/${theme.id}/theme.css`, { headers: H(GUEST) })
     expect(css.status).toBe(200)
     expect(css.headers.get('content-type')).toContain('text/css')
@@ -85,16 +98,16 @@ describe('slide themes as data', () => {
     expect(up.status).toBe(200)
     const withLogo = (await up.json()) as Theme
     expect(withLogo.logo?.mime).toBe('image/png')
-    const css = await (await app.request(`${BASE}/api/themes/${theme.id}/theme.css`, { headers: H(GUEST) })).text()
+    const css = await (await app.request(`${BASE}/api/themes/${theme.id}/theme.css`, { headers: H() })).text()
     expect(css).toContain(`--logo: url("/api/themes/${theme.id}/logo?v=`)
     expect(css).toContain("'Source Serif 4 Variable'")
     expect(css).toContain('.slide.title::after')
-    const logo = await app.request(`${BASE}/api/themes/${theme.id}/logo`, { headers: H(GUEST) })
+    const logo = await app.request(`${BASE}/api/themes/${theme.id}/logo`, { headers: H() })
     expect(logo.status).toBe(200)
     expect(logo.headers.get('content-type')).toBe('image/png')
     expect(logo.headers.get('content-security-policy')).toBe('sandbox')
     // A dark theme's logo is made for its dark ground: the printouts do not take it.
-    const listed = (await (await app.request(`${BASE}/api/themes`, { headers: H(GUEST) })).json()) as ThemeInfo[]
+    const listed = (await (await app.request(`${BASE}/api/themes`, { headers: H() })).json()) as ThemeInfo[]
     expect(listed.find((x) => x.id === theme.id)?.printLogo).toBeNull()
     // and the host learns to ask for the cut-outs made for a dark ground
     expect(listed.find((x) => x.id === theme.id)?.dark).toBe(true)
@@ -110,6 +123,7 @@ describe('slide themes as data', () => {
   it("lists a light theme's logo for its printouts, to guests too, and none once it is removed", async () => {
     const { app } = setup()
     const theme = (await (await post(app, '/api/themes', { name: 'Hell' })).json()) as Theme
+    await sharedIn(app, theme.id)
     const list = async () => ((await (await app.request(`${BASE}/api/themes`, { headers: H(GUEST) })).json()) as ThemeInfo[]).find((x) => x.id === theme.id)
     expect((await list())?.printLogo).toBeNull()
     const form = new FormData()
@@ -145,7 +159,7 @@ describe('slide themes as data', () => {
 
   it('tells whether a theme folder sets a dark ground', async () => {
     const { app, themesDir } = setup()
-    const list = async () => (await (await app.request(`${BASE}/api/themes`, { headers: H(GUEST) })).json()) as ThemeInfo[]
+    const list = async () => (await (await app.request(`${BASE}/api/themes`, { headers: H() })).json()) as ThemeInfo[]
     expect((await list()).find((x) => x.id === 'demo')?.dark).toBe(false)
     mkdirSync(path.join(themesDir, 'night'))
     writeFileSync(path.join(themesDir, 'night', 'theme.css'), '[data-theme="night"] {\n  --bg: #22272E; --fg: #F4F2EE;\n}')
@@ -154,11 +168,11 @@ describe('slide themes as data', () => {
 
   it('lists the logo a theme folder keeps beside its theme.css', async () => {
     const { app, themesDir } = setup()
-    const list = async () => (await (await app.request(`${BASE}/api/themes`, { headers: H(GUEST) })).json()) as ThemeInfo[]
+    const list = async () => (await (await app.request(`${BASE}/api/themes`, { headers: H() })).json()) as ThemeInfo[]
     expect((await list()).find((x) => x.id === 'demo')?.printLogo).toBeNull()
     writeFileSync(path.join(themesDir, 'demo', 'logo.png'), PNG)
     expect((await list()).find((x) => x.id === 'demo')?.printLogo).toBe('/api/themes/demo/logo.png')
-    const res = await app.request(`${BASE}/api/themes/demo/logo.png`, { headers: H(GUEST) })
+    const res = await app.request(`${BASE}/api/themes/demo/logo.png`, { headers: H() })
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('image/png')
   })
@@ -215,14 +229,14 @@ describe('slide themes as data', () => {
     ])
     for (const bad of ['../x.ttf', 'theme.css', 'fonts/x.js']) expect((await upload(bad)).status).toBe(400)
     await post(app, `/api/themes/${theme.id}`, { css: "@font-face { font-family: 'Brand'; src: url(fonts/Brand.ttf); }\n:scope { --mark: url('mark.svg'); }" }, OWNER, 'PUT')
-    const css = await (await app.request(`${BASE}/api/themes/${theme.id}/theme.css`, { headers: H(GUEST) })).text()
+    const css = await (await app.request(`${BASE}/api/themes/${theme.id}/theme.css`, { headers: H() })).text()
     expect(css).toContain(`src: url(/api/themes/${theme.id}/fonts/Brand.ttf?v=`)
     expect(css).toContain(`[data-theme="${theme.id}"] { --mark: url('/api/themes/${theme.id}/mark.svg?v=`)
     expect(css).toContain('--display-weight: 900;')
-    const font = await app.request(`${BASE}/api/themes/${theme.id}/fonts/Brand.ttf`, { headers: H(GUEST) })
+    const font = await app.request(`${BASE}/api/themes/${theme.id}/fonts/Brand.ttf`, { headers: H() })
     expect(font.status).toBe(200)
     expect(font.headers.get('content-type')).toBe('font/ttf')
-    expect((await app.request(`${BASE}/api/themes/${theme.id}/fonts/Other.ttf`, { headers: H(GUEST) })).status).toBe(404)
+    expect((await app.request(`${BASE}/api/themes/${theme.id}/fonts/Other.ttf`, { headers: H() })).status).toBe(404)
     // own rules stay inside the stylesheet and the theme
     expect((await post(app, `/api/themes/${theme.id}`, { css: '</style><script>' }, OWNER, 'PUT')).status).toBe(400)
     expect((await post(app, `/api/themes/${theme.id}`, { css: "@import url('https://example.com/x.css');" }, OWNER, 'PUT')).status).toBe(400)
@@ -246,7 +260,7 @@ describe('slide themes as data', () => {
     expect((await (await app.request(`${BASE}/api/themes/demo/theme.css`, { headers: H() })).text())).toContain('--bg: #fff')
     const taken = (await (await post(app, '/api/themes', { id: 'demo', name: 'Demo als Daten' })).json()) as Theme
     expect(taken.id).toBe('demo')
-    const list = (await (await app.request(`${BASE}/api/themes`, { headers: H(GUEST) })).json()) as { id: string; kind: string }[]
+    const list = (await (await app.request(`${BASE}/api/themes`, { headers: H() })).json()) as { id: string; kind: string }[]
     expect(list.map((t) => [t.id, t.kind])).toEqual([
       ['default', 'builtin'],
       ['demo', 'data'],
@@ -321,7 +335,9 @@ describe('the asset pool of a theme', () => {
     const other = repo.addAsset({ hash: 'a'.repeat(64), mime: 'image/png', size: 1 })
     expect((await post(app, `/api/themes/${theme.id}/pool`, { hash: other.hash, kind: 'picture', tags: ['Luftbild'] })).status).toBe(201)
     expect((await post(app, `/api/themes/${theme.id}/pool`, { hash: 'b'.repeat(64), kind: 'picture' })).status).toBe(404)
-    // listed for everyone who sees the theme, in kind order
+    // listed for everyone who sees the theme, in kind order; a guest none of whose workshops shows in it finds no pool
+    expect((await app.request(`${BASE}/api/themes/${theme.id}/pool`, { headers: H(GUEST) })).status).toBe(404)
+    const shared = await sharedIn(app, theme.id)
     const list = (await (await app.request(`${BASE}/api/themes/${theme.id}/pool`, { headers: H(GUEST) })).json()) as { hash: string; kind: string; tags: string[] }[]
     expect(list.map((e) => [e.kind, e.tags])).toEqual([
       ['icon', ['see']],
@@ -334,10 +350,11 @@ describe('the asset pool of a theme', () => {
     expect(repo.getPoolAsset(theme.id, icon.hash)?.tags).toEqual(['zwei personen'])
     const after = (await (await app.request(`${BASE}/api/themes/${theme.id}`, { headers: H() })).json()) as Theme
     expect(after.updatedAt > before.updatedAt).toBe(true)
-    // a guest of a workshop loads a pool asset through the workshop's route although no slide shows it
+    // a guest of a workshop loads a pool asset of its theme through the workshop's route although no slide shows it; of another theme's pool nothing
+    expect((await app.request(`${BASE}/api/workshops/${shared}/assets/${icon.hash}`, { headers: H(GUEST) })).status).toBe(200)
     const ws = (await (await post(app, '/api/workshops', { title: 'Teamtag', date: '2026-11-10' })).json()) as WorkshopState
     await app.request(`${BASE}/api/workshops/${ws.workshop.id}/members/${GUEST}`, { method: 'PUT', headers: H(), body: JSON.stringify({ role: 'view', showNotes: false }) })
-    expect((await app.request(`${BASE}/api/workshops/${ws.workshop.id}/assets/${icon.hash}`, { headers: H(GUEST) })).status).toBe(200)
+    expect((await app.request(`${BASE}/api/workshops/${ws.workshop.id}/assets/${icon.hash}`, { headers: H(GUEST) })).status).toBe(404)
     // the sweep leaves pool assets alone
     expect(await (await app.request(`${BASE}/api/assets/sweep`, { method: 'POST', headers: H() })).json()).toEqual({ removed: 0 })
     // a copy takes the pool along

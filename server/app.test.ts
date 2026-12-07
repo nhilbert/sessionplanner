@@ -1238,6 +1238,34 @@ describe('guests', () => {
     expect((await app.request(`${pub}/api/workshops/${otherId}/events`, { headers: ANNA })).status).toBe(404)
   })
 
+  it("see only the themes their workshops show in: a client's branding stays with that client's guests", async () => {
+    const { app, repo, id, otherId } = await prepared()
+    for (const [theme, name] of [['kunde-a', 'Kunde A'], ['kunde-b', 'Kunde B'], ['haus', 'Haus']]) repo.createTheme({ id: theme, name, tokens: DEFAULT_TOKENS })
+    const setTheme = (workshop: string, theme: string) => app.request(`${pub}/api/workshops/${workshop}/ops`, { method: 'POST', headers: OWNER, body: JSON.stringify({ clientId: 'c', ops: [{ op: 'set', entity: 'workshop', id: workshop, fields: { theme } }] }) })
+    await setTheme(id, 'kunde-a')
+    await setTheme(otherId, 'kunde-b')
+    repo.saveSettings({ ...repo.getSettings(), theme: 'haus' })
+    await share(app, id, 'anna@example.com', 'view', false)
+    const seen = async (headers = ANNA) => ((await (await app.request(`${pub}/api/themes`, { headers })).json()) as { id: string }[]).map((t) => t.id)
+    const status = (theme: string, rest: string) => app.request(`${pub}/api/themes/${theme}/${rest}`, { headers: ANNA }).then((r) => r.status)
+    expect(await seen()).toEqual(['default', 'kunde-a'])
+    expect(await seen(OWNER)).toEqual(['default', 'haus', 'kunde-a', 'kunde-b'])
+    expect(await status('kunde-a', 'theme.css')).toBe(200)
+    expect(await status('kunde-b', 'theme.css')).toBe(404)
+    expect(await status('kunde-b', 'pool')).toBe(404)
+    expect(await status('haus', 'theme.css')).toBe(404)
+    // a workshop without a theme of its own shows in the settings' default
+    await setTheme(id, '')
+    expect(await seen()).toEqual(['default', 'haus'])
+    // with the library switched on, the settings' default too, in which the library shows its slides
+    await setTheme(id, 'kunde-a')
+    repo.setMember(id, 'anna@example.com', 'view', false, true)
+    expect(await seen()).toEqual(['default', 'haus', 'kunde-a'])
+    // a workshop in the trash shows nothing any more
+    await app.request(`${pub}/api/workshops/${id}`, { method: 'DELETE', headers: OWNER })
+    expect(await seen()).toEqual(['default'])
+  })
+
   it('without the notes get neither notes nor note items; edit guests get everything', async () => {
     const { app, id } = await prepared()
     await share(app, id, 'anna@example.com', 'view', false)
@@ -1535,10 +1563,24 @@ describe('guests', () => {
       expect((await send(app, id, [onItem('a', [slide(cut)])], ANNA)).status).toBe(200)
     })
 
-    it('can use what a theme offers everybody', async () => {
+    it("can use what the pool of the workshop's theme offers, and nothing of another theme's pool", async () => {
       const { app, repo, id, foreign } = await stage()
       repo.createTheme({ id: 'firma', name: 'Firma', tokens: DEFAULT_TOKENS })
       repo.addPoolAsset('firma', { hash: foreign, kind: 'picture', tags: [] })
+      // the workshop shows in the built-in theme: another theme's pool is no way in, to place or to load
+      expect((await send(app, id, [onItem('a', [slide(foreign)])], ANNA)).status).toBe(403)
+      expect((await read(app, id, foreign, ANNA)).status).toBe(404)
+      expect((await send(app, id, [{ op: 'set', entity: 'workshop', id, fields: { theme: 'firma' } }], OWNER)).status).toBe(200)
+      expect((await read(app, id, foreign, ANNA)).status).toBe(200)
+      expect((await send(app, id, [onItem('a', [slide(foreign)])], ANNA)).status).toBe(200)
+    })
+
+    it("a workshop without a theme of its own offers the pool of the settings' default", async () => {
+      const { app, repo, id, foreign } = await stage()
+      repo.createTheme({ id: 'firma', name: 'Firma', tokens: DEFAULT_TOKENS })
+      repo.addPoolAsset('firma', { hash: foreign, kind: 'picture', tags: [] })
+      repo.saveSettings({ ...repo.getSettings(), theme: 'firma' })
+      expect((await read(app, id, foreign, ANNA)).status).toBe(200)
       expect((await send(app, id, [onItem('a', [slide(foreign)])], ANNA)).status).toBe(200)
     })
 

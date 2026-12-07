@@ -10,7 +10,7 @@ import { isExtra, type LiveTimes, slideOf, started, withEnd, withMinutes } from 
 import type { Repo } from './repo.ts'
 import type { Hub } from './hub.ts'
 import { bearerToken, type Env, guard, type GuardOptions, sameToken } from './guard.ts'
-import { eventFor, forGuest, libraryAccess, libraryForGuest, libraryPictures, mayApply, mayDownload, mayEdit, mayPlace, requireRules, rulesFor, visibleWorkshops, workshopAccess, type WorkshopAccess } from './access.ts'
+import { eventFor, forGuest, libraryAccess, libraryForGuest, libraryPictures, mayApply, mayDownload, mayEdit, mayPlace, requireRules, rulesFor, visibleThemes, visibleWorkshops, workshopAccess, type WorkshopAccess } from './access.ts'
 import type { Asset } from '../src/domain/types.ts'
 import type { Context } from 'hono'
 import { listThemes, THEME_NAME } from './themes.ts'
@@ -803,7 +803,12 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
    * those are the pictures an editor may place anyway (access.ts, mayPlace), so nothing is shown that they could
    * not get by placing it.
    */
-  const shownIn = (c: Context<Env>, id: string, hash: string): boolean => HASH.test(hash) && (mayEdit(c.get('access')) ? repo.assetKnownTo(id, hash) : repo.assetInWorkshop(id, hash))
+  const shownIn = (c: Context<Env>, id: string, hash: string): boolean => {
+    if (!HASH.test(hash)) return false
+    // A guest gets of the pools only the one of the theme the workshop shows in (visibleThemes); the owner any.
+    const pool = c.get('access') === 'owner' ? undefined : repo.workshopTheme(id)
+    return mayEdit(c.get('access')) ? repo.assetKnownTo(id, hash, pool) : repo.assetInWorkshop(id, hash, pool)
+  }
   app.get('/api/workshops/:id/assets/:hash/info', allow('workshop-view'), (c) => {
     const hash = c.req.param('hash')!
     return shownIn(c, c.req.param('id')!, hash) ? assetInfo(c, hash) : c.json({ error: 'not_found' }, 404)
@@ -856,7 +861,12 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
 
   // ---- slide themes: kept as data (colours, fonts, logo; the stylesheet is generated) or as folders in data/themes ----
   const THEME_TYPES: Record<string, string> = { '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.gif': 'image/gif' }
-  app.get('/api/themes', allow('signed-in'), (c) => c.json(listThemes(themesDir, repo.listThemes(), basePath)))
+  /** Whether the caller sees this theme (access.ts, visibleThemes): the owner every one, a guest those of their workshops. */
+  const seesTheme = (c: Context<Env>, id: string): boolean => visibleThemes(repo, c.get('user'))?.has(id) ?? true
+  app.get('/api/themes', allow('signed-in'), (c) => {
+    const visible = visibleThemes(repo, c.get('user'))
+    return c.json(listThemes(themesDir, repo.listThemes(), basePath).filter((t) => !visible || visible.has(t.id)))
+  })
   /** The full record of a data theme (owner): tokens and logos, for the theme editor. */
   app.get('/api/themes/:id', allow('owner'), (c) => {
     const theme = repo.getTheme(c.req.param('id')!)
@@ -865,7 +875,7 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
   // ---- the asset pool of a theme: pictures the generated slides take in turn, icons for cards (docs/slides.md, section 4) ----
   app.get('/api/themes/:id/pool', allow('signed-in'), (c) => {
     const theme = repo.getTheme(c.req.param('id')!)
-    return theme ? c.json(repo.listPool(theme.id)) : c.json({ error: 'not_found' }, 404)
+    return theme && seesTheme(c, theme.id) ? c.json(repo.listPool(theme.id)) : c.json({ error: 'not_found' }, 404)
   })
   /** A picture into the pool: uploaded (multipart: file, kind, tags) or one the server has already (JSON: hash, kind, tags). */
   app.post('/api/themes/:id/pool', allow('owner'), async (c) => {
@@ -891,7 +901,7 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
   app.get('/api/themes/:name/*', allow('signed-in'), async (c) => {
     const name = c.req.param('name')!
     const rel = c.req.path.slice(`/api/themes/${name}/`.length).split('/')
-    if (!THEME_NAME.test(name) || !rel.length || rel.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === '..')) return c.json({ error: 'not_found' }, 404)
+    if (!THEME_NAME.test(name) || !rel.length || rel.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === '..') || !seesTheme(c, name)) return c.json({ error: 'not_found' }, 404)
     const data = repo.getTheme(name)
     if (data) {
       if (rel.length === 1 && rel[0] === 'theme.css') {
