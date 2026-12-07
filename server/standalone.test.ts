@@ -33,7 +33,7 @@ const sheet = (over: Partial<Worksheet> = {}): Worksheet => ({
 })
 
 function item(over: Partial<Item> & Pick<Item, 'id' | 'dayId' | 'position'>, workshopId: string): Item {
-  return { workshopId, groupId: null, kind: 'block', title: '', description: 'GEHEIM-BESCHREIBUNG', duration: 30, fixedStart: null, goal: 'GEHEIM-ZIEL', method: 'GEHEIM-METHODE', lead: 'GEHEIM-LEITUNG', notes: 'GEHEIM-NOTIZ', materials: [{ id: 'm1', label: 'GEHEIM-MATERIAL', qty: 1 }], attachmentIds: [], slides: [], worksheets: [], categoryId: null, color: null, ...over }
+  return { workshopId, groupId: null, kind: 'block', title: '', description: 'GEHEIM-BESCHREIBUNG', duration: 30, fixedStart: null, goal: 'GEHEIM-ZIEL', method: 'GEHEIM-METHODE', lead: 'GEHEIM-LEITUNG', notes: 'GEHEIM-NOTIZ', materials: [{ id: 'm1', label: 'GEHEIM-MATERIAL', qty: 1 }], attachmentIds: [], printRules: {}, groups: 1, slides: [], worksheets: [], categoryId: null, color: null, ...over }
 }
 
 function setup() {
