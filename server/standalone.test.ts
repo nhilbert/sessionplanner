@@ -18,7 +18,9 @@ afterEach(() => {
 // a 1×1 PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const PIC = 'c'.repeat(64)
-const SECRET = ['GEHEIM-NOTIZ', 'GEHEIM-METHODE', 'GEHEIM-LEITUNG', 'GEHEIM-MATERIAL', 'GEHEIM-ZIEL', 'gast@example.com']
+const SECRET = ['GEHEIM-NOTIZ', 'GEHEIM-METHODE', 'GEHEIM-LEITUNG', 'GEHEIM-MATERIAL', 'gast@example.com']
+// What the public agenda may show when its link says so: in the agenda's rows only, never in a file.
+const GOAL = 'GEHEIM-ZIEL'
 
 const sheet = (over: Partial<Worksheet> = {}): Worksheet => ({
   id: 'w1',
@@ -171,14 +173,35 @@ describe('the agenda and the outline', () => {
     expect(d.rows[0].description).toBe('Kurz erklärt')
   })
 
-  it('never carry notes, lead, method, material, goal or members', () => {
+  it('never carry notes, lead, method, material or members; goals only in the agenda', () => {
     const { src, id } = setup()
-    const outline = JSON.stringify(outlineOf(src, id))
-    const files = deckFile(src, id, outlineOf(src, id)!.slides.map((s) => s.key))!.html + sheetFile(src, id, 'w1')!.html
+    const o = outlineOf(src, id)!
+    const outline = JSON.stringify(o)
+    const files = deckFile(src, id, o.slides.map((s) => s.key))!.html + sheetFile(src, id, 'w1')!.html
     for (const s of SECRET) {
       expect(outline).not.toContain(s)
       expect(files).not.toContain(s)
     }
+    expect(files).not.toContain(GOAL)
+    expect(JSON.stringify({ ...o, agenda: [] })).not.toContain(GOAL)
+    expect(o.agenda[0].rows.find((r) => r.kind === 'block')!.goal).toBe(GOAL)
+    // a break has no goal to show
+    expect(o.agenda[0].rows.find((r) => r.kind === 'break')!.goal).toBeUndefined()
+  })
+
+  it('give a group heading the span of its steps, and mark the steps under it', () => {
+    const { repo, id, day } = setup()
+    repo.applyOps(id, [{ op: 'set', entity: 'day', id: day, fields: { startMin: 540 } }])
+    const state = repo.loadWorkshop(id)!
+    const groupId = 'g1'
+    repo.applyOps(id, [
+      { op: 'create', entity: 'group', record: { id: groupId, workshopId: id, dayId: day, position: 0, title: 'Vormittag' } },
+      ...state.items.filter((i) => i.dayId === day && i.kind !== 'break').slice(0, 1).map((i) => ({ op: 'set' as const, entity: 'item' as const, id: i.id, fields: { groupId } })),
+    ])
+    const [d] = agendaOf(repo.loadWorkshop(id)!)
+    const g = d.rows.find((r) => r.kind === 'group')
+    expect(g).toMatchObject({ title: 'Vormittag', start: '09:00', end: '09:45' })
+    expect(d.rows.filter((r) => r.inGroup).map((r) => r.title)).toEqual(['Einstieg'])
   })
 
   it('tell a change by the version of the slide or sheet that changed', () => {
