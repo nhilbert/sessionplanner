@@ -976,14 +976,16 @@ describe('built UI', () => {
 
 describe('request bodies', () => {
   const big = (bytes: number) => 'x'.repeat(bytes)
-  it('refuses JSON over a megabyte on every route, while uploads and operation batches keep their room', async () => {
+  it('refuses JSON over a megabyte on every route, while uploads, operation batches and library entries keep their room', async () => {
     const { app } = setup()
     const ws = await create(app)
     const id = ws.workshop.id
     const put = await app.request(`${BASE}/api/settings`, { method: 'PUT', headers: H, body: JSON.stringify({ categories: [{ id: 'a', name: big(1.5 * 1024 * 1024), color: 'slate' }], dayStart: 540, dayEnd: null }) })
     expect(put.status).toBe(413)
     expect(await put.json()).toEqual({ error: 'too_large' })
-    expect((await app.request(`${BASE}/api/library`, { method: 'POST', headers: H, body: JSON.stringify({ kind: 'item', title: big(1.5 * 1024 * 1024), data: {} }) })).status).toBe(413)
+    // a library entry is saved whole, with its slides, worksheets and reading texts: it has the room of a batch, and no more
+    expect((await app.request(`${BASE}/api/library`, { method: 'POST', headers: H, body: JSON.stringify({ kind: 'item', title: big(4.5 * 1024 * 1024), data: {} }) })).status).toBe(413)
+    expect((await app.request(`${BASE}/api/library`, { method: 'POST', headers: H, body: JSON.stringify({ kind: 'item', title: big(1.5 * 1024 * 1024), data: {} }) })).status).toBe(400)
     // 15 items with 100 kB of notes each: 1.5 MB, within the 4 MB of a batch
     const batch = { clientId: 'c', ops: Array.from({ length: 15 }, (_, i) => ({ op: 'create', entity: 'item', record: item(`n${i}`, id, ws.days[0].id, { notes: big(100_000) }) })) }
     expect((await ops(app, id, batch)).status).toBe(200)

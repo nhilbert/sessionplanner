@@ -22,6 +22,7 @@ Decisions are in section 10; the stages are in section 9.
 | **Group** | title | A heading over consecutive items of a day or the parking lot. Groups and ungrouped items share the day's order; members have their own order inside the group. |
 | **Category** | name, colour | Shared by all workshops (settings); an item has one, and may override its colour. |
 | **Library entry** | an item's content, or a group with its items, with their files | Shared by all workshops; inserting makes a copy, of the files too. |
+| **Reading text** | title, text (the notes' Markdown) | A text the participants read, on a unit or on a library entry's unit, next to its slides and worksheets; copied with them. Printed one at a time; section 10, 2026-12-08. |
 | **Attachment** | a file of the workshop (slides, handout, worksheet) | Belongs to the workshop; linked to any number of items. A library entry holds files of its own, per item. |
 
 Item **kinds**:
@@ -75,6 +76,7 @@ Print views (`/w/:id/print/:variant`, browser print, also to PDF), all on A4 por
 - **Moderation plan** (`plan`): built to be worked through during the workshop. Per day first the day at a glance (times, numbered steps, length, lead), then one card per step: the clock time large in the margin with end time and length, a box to tick, the step's number and title, lead and category, description, goal, method, material as a checklist, files, and the facilitation notes in full (Markdown). Breaks hatched with a box, markers as a time line, cue notes shaded, groups as section headings with their time range. Slack before a fixed start and overlaps are printed, so the facilitator sees the buffers. A card never splits across a page. Options: packing list appended, each day on a new page.
 - **Client agenda** (`agenda`): clock times, titles, short descriptions and the workshop's goal; groups as sections, breaks and markers quiet; no methods, notes, slack or warnings. Goal per step, lead and durations can be switched on; the steps inside groups can be switched off, so that each group prints as one row with its time range. Days follow each other (one page for most workshops); a page per day as an option.
 - **Packing list** (`packing`): a box per line, quantity, which steps need it, link, "at the venue". Files the workshop prints show as lines of their own.
+- **A reading text** (`reading?reading=<id>`, and `/library/<entry>/print/reading?reading=<id>` for a library entry's): the title as heading and the text flowing over as many pages as it needs, with the title and the page number at the foot. Opened from the text's ⋯; no switches and no Markdown twin, as the text is Markdown already.
 - **Print package** (Output menu, a ZIP): one file per PDF a placed step prints, named after its print job ("30x A4 einseitig – Handout.pdf"), and the print list as Markdown; see [worksheets.md](worksheets.md).
 
 ## 7. Working together
@@ -125,6 +127,7 @@ On the owner's retired instance there was no public access, so no share links: e
 8. **Preparing for several workspaces** – in preparation: section 10, 2026-11-05. No change for users.
 9. **Worksheets** – stages 0 to 3a done (2026-11-18): print rules and a print package, the worksheet format, sheets on units with library, print view and connector, sheets in the print package printed job by job, the editor with fields, typing on the page and starter sheets; a theme on paper, more blocks and the page kinds (stage 4); see [worksheets.md](worksheets.md).
 10. **Slide builds** – stage 1 done (2026-11-26): a slide can come on in stages while it is presented, by one switch in the editor, in every window of the presentation and in the HTML file; adjusting, timed builds and the theme's motion are stages 2 and 3; see [slide-builds.md](slide-builds.md).
+11. **Reading texts** – done (2026-12-08): texts for the participants to read on units and library entries, written in the notes' Markdown, printed from their own print view, read and written by agents, and handed to another app as blocks of text by the standalone functions; section 10, 2026-12-08.
 
 **Backlog** (no order):
 
@@ -152,6 +155,16 @@ On the owner's retired instance there was no public access, so no share links: e
 - The trash removes files before their records, so a file that cannot go is tried again. A workshop in the trash stays as it went in. The exports of all data and media hold it too, apart and marked.
 - An exported deck takes only the theme's own pictures and fonts, so a `url()` in a theme cannot reach another address with the rights of whoever exports. A build can leave a theme's own CSS to the real owner (`ownerOnly`, with the check on its server), as those rules apply to the whole page.
 - A release passes `npm run check` of the second instance: its tests and the core's under its lockfile, on the pinned commit.
+
+**2026-12-08, reading texts**
+
+- Besides slides and worksheets, a unit and a library entry carry reading texts: flowing text the participants read (a summary of a model, a text to prepare with, something to take home). Asked for so that such a text is kept once, in the library; so that another app can show it to participants as a page of its own; and so that it can be printed here.
+- A reading text is a title and a text in the Markdown of the notes (headings, lists, task lists, quotes, tables, bold, italic, code, links), read by the one reader the notes have. No second grammar, no pictures, no HTML. A unit carries at most 20, a title has at most 200 characters, a text at most 100 000. Only units (kind block) carry them, as with worksheets; a text without words is kept but shown to nobody outside the app.
+- They are copies like everything else: into the library and out of it, and with a duplicated workshop, each copy with ids of its own. A step's guests see its reading texts as they see its worksheets.
+- No print rule, and no part of the print package or the packing list: a reading text is printed one at a time, from its own print view through the browser's print (A4 portrait, the printout logo, the title, the text flowing). The browser breaks the pages; there is no PDF writer and no page count to keep. A text handed out to everybody usually goes out through the other app or is printed once and copied.
+- What a line holds (bold, italic, code, links) is read in one place, `src/domain/markdownInline.ts`, as runs of text with their marks. The app's Markdown component draws from these runs, and the standalone functions give a reading text as blocks of them (`readingOf`, `libraryReadingOf`, [standalone.md](standalone.md)), so another app shows the same text without reading Markdown a second time and without ever being handed markup. A link is kept only for http(s) and mailto.
+- A library entry is saved whole, so its save now takes the room of an operation batch (4 MB) instead of a megabyte: twenty texts at their limit are about 2 MB of German prose. Texts in a script of several bytes a letter, all twenty at the limit, would pass that; such a save is refused as too large, and nothing is cut.
+- Agents list, read, add, change and remove reading texts with five tools ([mcp.md](mcp.md)); the texts are written there, the app's own editor is the notes' field with the text as it will read beside it. The facilitator's own notes stay in `notes`.
 
 **2026-11-26, slides that build up: stage 1** ([slide-builds.md](slide-builds.md))
 

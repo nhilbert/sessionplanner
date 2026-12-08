@@ -1,10 +1,12 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
 import { type Block, oneLine, parseBlocks } from '@/domain/markdown'
+import { type Inline, inlineRuns, taskOf, taskSign } from '@/domain/markdownInline'
 
 /**
  * Basic Markdown for notes: headings (#, ##, ###), lists (-, *, 1.), task lists (- [ ] / - [x]), quotes (>),
  * tables (| a | b | over |---|---|), **bold**, *italic*, `code` and [links](https://…). Built from React elements only – never HTML – so nothing typed can
- * run as code, and links work only for http(s) and mailto (guests read notes too).
+ * run as code, and links work only for http(s) and mailto (guests read notes too). What a line holds is read in
+ * domain/markdownInline.ts, for this page and for whoever else shows such a text.
  */
 export default function Markdown({ text, className, ref }: { text: string; className?: string; ref?: Ref<HTMLDivElement> }) {
   return (
@@ -96,15 +98,15 @@ function blocks(parsed: Block[]): ReactNode {
       return (
         <List key={i} className={b.type === 'ul' ? 'my-1 list-disc pl-5' : 'my-1 list-decimal pl-5'}>
           {b.items.map((item, j) => {
-            const task = /^\[( |x|X)\]\s+(.*)$/.exec(item)
+            const task = taskOf(item)
             return (
               <li key={j} className={task ? '-ml-5 list-none' : undefined}>
                 {task ? (
                   <>
                     <span aria-hidden className="mr-1.5">
-                      {task[1] === ' ' ? '☐' : '☑'}
+                      {taskSign(task.done)}
                     </span>
-                    {inline(task[2])}
+                    {inline(task.text)}
                   </>
                 ) : (
                   inline(item)
@@ -128,42 +130,53 @@ function blocks(parsed: Block[]): ReactNode {
   })
 }
 
-const SAFE_LINK = /^(https?:\/\/|mailto:)/i
-// *italic*, _italic_ and __bold__ begin and end at the edge of a word, so a gender star ("Kolleg*innen und
-// Leiter*innen"), a_name_with_dashes and an address with underscores stay as typed; **bold** may stand inside a word.
-const WORD = '[\\p{L}\\p{N}]'
-const TOKEN = new RegExp(
-  [
-    '\\*\\*[^*]+\\*\\*',
-    `(?<!${WORD}|_)__[^_]+__(?!${WORD}|_)`,
-    `(?<!${WORD}|\\*)\\*[^*\\s](?:[^*]*[^*\\s])?\\*(?!${WORD}|\\*)`,
-    `(?<!${WORD}|_)_[^_\\s](?:[^_]*[^_\\s])?_(?!${WORD}|_)`,
-    '`[^`]+`',
-    '\\[[^\\]]+\\]\\([^)\\s]+\\)',
-  ].join('|'),
-  'u',
-)
-
+/**
+ * A line with what it holds: bold, italic, code and links, as the one reader of them reads it (domain/markdownInline.ts).
+ * Runs that stand together in bold are one <strong>, those in italics one <em>; of the two, the one that reaches
+ * further is the outer one, as it was typed.
+ */
 export function inline(text: string): ReactNode[] {
-  // split by one group: what the pattern found stands at the odd places, the text between at the even ones
-  return text.split(new RegExp(`(${TOKEN.source})`, 'u')).map((part, i) => {
-    if (i % 2 === 0) return part === '' ? null : <Fragment key={i}>{part}</Fragment>
-    if (/^(\*\*|__).+\1$/.test(part)) return <strong key={i}>{inline(part.slice(2, -2))}</strong>
-    if (/^`.+`$/.test(part))
-      return (
-        <code key={i} className="rounded bg-surface-2 px-1 text-[0.92em]">
-          {part.slice(1, -1)}
-        </code>
-      )
-    const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part)
-    if (link)
-      return SAFE_LINK.test(link[2]) ? (
-        <a key={i} href={link[2]} target="_blank" rel="noreferrer noopener" className="text-accent-strong underline underline-offset-2">
-          {link[1]}
-        </a>
-      ) : (
-        <Fragment key={i}>{link[1]}</Fragment>
-      )
-    return <em key={i}>{inline(part.slice(1, -1))}</em>
-  })
+  return nested(inlineRuns(text), ['bold', 'italic'])
+}
+
+type Mark = 'bold' | 'italic'
+const TAG = { bold: 'strong', italic: 'em' } as const
+
+function nested(runs: Inline[], marks: Mark[]): ReactNode[] {
+  const out: ReactNode[] = []
+  for (let i = 0; i < runs.length; ) {
+    /** How many runs from here on carry the mark. */
+    const reach = (mark: Mark) => {
+      let end = i
+      while (end < runs.length && runs[end][mark]) end++
+      return end - i
+    }
+    const mark = marks.reduce<Mark | null>((best, m) => (reach(m) > (best ? reach(best) : 0) ? m : best), null)
+    if (!mark) {
+      out.push(leaf(runs[i], i))
+      i++
+      continue
+    }
+    const Tag = TAG[mark]
+    const length = reach(mark)
+    out.push(<Tag key={i}>{nested(runs.slice(i, i + length), marks.filter((m) => m !== mark))}</Tag>)
+    i += length
+  }
+  return out
+}
+
+function leaf(run: Inline, i: number): ReactNode {
+  if (run.code)
+    return (
+      <code key={i} className="rounded bg-surface-2 px-1 text-[0.92em]">
+        {run.text}
+      </code>
+    )
+  if (run.href)
+    return (
+      <a key={i} href={run.href} target="_blank" rel="noreferrer noopener" className="text-accent-strong underline underline-offset-2">
+        {run.text}
+      </a>
+    )
+  return <Fragment key={i}>{run.text}</Fragment>
 }

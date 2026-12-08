@@ -6,6 +6,7 @@ import { newId, type ItemFields, type Op } from '@/domain/ops'
 import { entriesIn, membersOf, placeIn, positionAtEnd, sortedDays } from '@/domain/order'
 import { contentOf } from '@/domain/copy'
 import { newSlides } from '@/domain/slides'
+import { newReadings } from '@/domain/readings'
 import { categoryName, colorVar, itemColor, useLibraryEdit, useSettings } from '@/store/useSettings'
 import Swatches from '@/components/Swatches'
 import { formatTime, MAX_DURATION, SNAP } from '@/domain/time'
@@ -20,6 +21,7 @@ import NotesField from './NotesField'
 import { afterPress } from './press'
 import { FileManager } from './FileManager'
 import { WorksheetList } from '@/worksheets/WorksheetList'
+import { ReadingList } from '@/readings/ReadingList'
 import { useSheetBrand, useStepFacts } from '@/worksheets/SheetView'
 import { pageUrl } from '@/domain/addresses'
 import { PrintRuleField } from './PrintRuleField'
@@ -95,6 +97,7 @@ export default function ItemPanel({
   const files = useSection('files')
   const slides = useSection('slides')
   const sheets = useSection('sheets')
+  const readings = useSection('readings')
 
   // A line opened by its "+ …" (or being typed in) stays, also while it is empty; left empty, it is a "+ …" again.
   const [opened, setOpened] = useState<ReadonlySet<Optional>>(new Set())
@@ -285,6 +288,18 @@ export default function ItemPanel({
     </Section>
   )
 
+  // Texts for the participants to read; without a print rule, each printed from its own print view.
+  const readingsSection = unit && (
+    <Section state={readings} title={t('readings.title')} count={(item.readings ?? []).length} summary={(item.readings ?? []).map((r) => r.title || t('readings.untitled')).join(', ')}>
+      <ReadingList
+        heading={false}
+        readings={item.readings ?? []}
+        onChange={readOnly ? undefined : (next) => set({ readings: next })}
+        onPrint={(readingId) => window.open(pageUrl(`/w/${data.workshop.id}/print/reading?reading=${encodeURIComponent(readingId)}`), '_blank', 'noopener')}
+      />
+    </Section>
+  )
+
   if (wide)
     return (
       <div className="grid w-full grid-cols-1 content-start overflow-y-auto overscroll-contain @3xl:grid-cols-[minmax(0,1fr)_340px] @3xl:grid-rows-[minmax(0,1fr)] @3xl:overflow-hidden">
@@ -324,6 +339,7 @@ export default function ItemPanel({
                 {materialSection}
                 {filesSection}
                 {sheetsSection}
+                {readingsSection}
               </div>
             </>
           )}
@@ -363,6 +379,7 @@ export default function ItemPanel({
             </Section>
           )}
           {sheetsSection}
+          {readingsSection}
         </div>
       )}
     </div>
@@ -473,7 +490,7 @@ export function itemActions({
     const grouped = item.groupId !== null && data.groups.some((g) => g.id === item.groupId)
     const siblings = grouped ? membersOf(data.items, item.groupId!) : entriesIn(data, item.dayId)
     const index = siblings.findIndex((s) => s.id === item.id) + 1
-    const copy: Item = { ...item, id: newId(), fixedStart: null, materials: item.materials.map((m) => ({ ...m, id: newId() })), slides: newSlides(item.slides, newId), ...copyPrinted(item, (id) => id, newId) }
+    const copy: Item = { ...item, id: newId(), fixedStart: null, materials: item.materials.map((m) => ({ ...m, id: newId() })), slides: newSlides(item.slides, newId), readings: newReadings(item.readings, newId), ...copyPrinted(item, (id) => id, newId) }
     const { position, ops } = placeIn(data, siblings.map((s) => s.id), copy.id, index)
     ops.push({ op: 'create', entity: 'item', record: { ...copy, position } })
     change(ops)

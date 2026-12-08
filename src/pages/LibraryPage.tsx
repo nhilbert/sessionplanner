@@ -272,7 +272,7 @@ const toggled = <T,>(list: T[], value: T): T[] => (list.includes(value) ? list.f
 function Filters({ filter, onChange, counts, categories, tagRows, withSections }: { filter: LibraryFilter; onChange: (f: LibraryFilter) => void; counts: FacetCounts; categories: Category[]; /** The tags of every entry the other filters leave. */ tagRows: string[][]; withSections: boolean }) {
   const { t } = useTranslation()
   const sections = sectionKeys(categories).filter((key) => counts.sections[key] || filter.sections.includes(key))
-  const holds: Record<Holds, string> = { slides: t('slides.title'), sheets: t('library.holdsSheets'), files: t('item.files') }
+  const holds: Record<Holds, string> = { slides: t('slides.title'), sheets: t('library.holdsSheets'), readings: t('readings.title'), files: t('item.files') }
   return (
     <div className="space-y-5">
       {withSections && (

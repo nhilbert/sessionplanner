@@ -117,6 +117,7 @@ export async function importDeck(found: FoundDeck, options: { createEntries: boo
         attachmentIds: [],
         printRules: {},
         worksheets: [],
+        readings: [],
         slides: e.slides.map((f) => byFile.get(f)).filter((h): h is string => !!h).map((html) => ({ id: newId(), html })),
         categoryId: e.category && options.categories.includes(e.category) ? e.category : null,
         color: null,

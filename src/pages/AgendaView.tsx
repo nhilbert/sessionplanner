@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, FileText, Flag, Package, Paperclip, Printer, StickyNote } from 'lucide-react'
+import { BookOpenText, Eye, FileText, Flag, Package, Paperclip, Printer, StickyNote } from 'lucide-react'
 import { api } from '@/api'
-import type { Item, Worksheet, WorkshopState } from '@/domain/types'
+import type { Item, Reading, Worksheet, WorkshopState } from '@/domain/types'
 import { SheetViewer } from '@/worksheets/WorksheetList'
+import { ReadingReader } from '@/readings/ReadingList'
 import { useSheetBrand, useStepFacts } from '@/worksheets/SheetView'
 import { entriesIn, itemsIn, sortedDays } from '@/domain/order'
 import { durationOf, formatDuration, formatTime, scheduleDay, type DaySchedule } from '@/domain/time'
@@ -89,6 +90,7 @@ function Row({ item, schedule, data, color }: { item: Item; schedule: DaySchedul
   const slot = schedule.slots[item.id]
   const minutes = durationOf(item)
   const files = item.attachmentIds.map((id) => data.attachments.find((a) => a.id === id)).filter((a) => !!a)
+  const readings = item.kind === 'block' ? (item.readings ?? []) : []
   if (item.kind === 'note')
     return (
       <li className="flex gap-2 rounded-md bg-amber-soft/60 px-3 py-1.5 text-[13px] italic [&_em]:not-italic">
@@ -120,7 +122,7 @@ function Row({ item, schedule, data, color }: { item: Item; schedule: DaySchedul
           </div>
           {item.description && <p className="mt-0.5 whitespace-pre-line text-[13px] text-ink-2">{item.description}</p>}
           {item.notes && <Markdown text={item.notes} className="mt-1 rounded bg-surface-2 px-2 py-1 text-[12px] text-ink-2" />}
-          {(item.materials.length > 0 || files.length > 0 || (item.worksheets ?? []).length > 0) && (
+          {(item.materials.length > 0 || files.length > 0 || (item.worksheets ?? []).length > 0 || readings.length > 0) && (
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-ink-3">
               {item.materials.map((m) => (
                 <span key={m.id} className="inline-flex items-center gap-1">
@@ -137,6 +139,9 @@ function Row({ item, schedule, data, color }: { item: Item; schedule: DaySchedul
               ))}
               {(item.worksheets ?? []).map((w) => (
                 <SheetLink key={w.id} sheet={w} data={data} item={item} />
+              ))}
+              {readings.map((r) => (
+                <ReadingLink key={r.id} reading={r} workshopId={data.workshop.id} />
               ))}
             </div>
           )}
@@ -158,6 +163,20 @@ function SheetLink({ sheet, data, item }: { sheet: Worksheet; data: WorkshopStat
         {sheet.title}
       </button>
       {open && <SheetViewer sheet={sheet} scope={{ workshopId: data.workshop.id }} theme={brand.theme} logo={brand.logo} facts={facts(item)} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** A reading text of a step: its title, a click shows it to read, with the way to its print view (guests see reading texts as they see worksheets). */
+function ReadingLink({ reading, workshopId }: { reading: Reading; workshopId: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 hover:text-ink hover:underline">
+        <BookOpenText size={11} />
+        {reading.title}
+      </button>
+      {open && <ReadingReader reading={reading} onClose={() => setOpen(false)} onPrint={() => window.open(pageUrl(`/w/${workshopId}/print/reading?reading=${encodeURIComponent(reading.id)}`), '_blank', 'noopener')} />}
     </>
   )
 }

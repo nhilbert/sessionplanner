@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { FileText, Paperclip, Presentation } from 'lucide-react'
-import type { Category, ItemContent, LibraryEntry, Slide, Worksheet } from '@/domain/types'
+import { BookOpenText, FileText, Paperclip, Presentation } from 'lucide-react'
+import type { Category, ItemContent, LibraryEntry, Reading, Slide, Worksheet } from '@/domain/types'
 import { plainLine } from '@/domain/markdown'
 import { entryItems } from '@/domain/copy'
 import { durationOf } from '@/domain/time'
@@ -18,6 +18,8 @@ import { SlideEditor } from '@/slides/editor/SlideEditor'
 import { listSource } from '@/slides/editor/source'
 import { useViewTheme } from '@/slides/ThemeSelect'
 import { WorksheetList } from '@/worksheets/WorksheetList'
+import { ReadingList } from '@/readings/ReadingList'
+import { pageUrl } from '@/domain/addresses'
 import { useSheetBrand, useStepFacts } from '@/worksheets/SheetView'
 
 /** What the library's pages share: how an entry is named, coloured and summed up, and the editors of what it holds. */
@@ -91,11 +93,11 @@ export function summaryOf(entry: LibraryEntry, t: TFunction): string {
   return i.kind === 'note' ? plainLine(i.description) : (i.description || i.goal || i.method).trim()
 }
 
-/** What an entry holds, as signs with numbers: slides, worksheets, files. Nothing for an entry that holds none. */
+/** What an entry holds, as signs with numbers: slides, worksheets, reading texts, files. Nothing for an entry that holds none. */
 export function HoldsLine({ entry, className }: { entry: LibraryEntry; className?: string }) {
   const { t } = useTranslation()
   const holds = holdsOf(entry)
-  if (!holds.slides && !holds.sheets && !holds.files) return null
+  if (!holds.slides && !holds.sheets && !holds.readings && !holds.files) return null
   const sign = (count: number, label: string, icon: React.ReactNode) =>
     count > 0 && (
       <span className="inline-flex items-center gap-1" title={label} aria-label={label}>
@@ -107,6 +109,7 @@ export function HoldsLine({ entry, className }: { entry: LibraryEntry; className
     <span className={cx('inline-flex shrink-0 items-center gap-2.5 text-[12.5px] text-ink-2 tnum', className)}>
       {sign(holds.slides, t('slides.count', { count: holds.slides }), <Presentation size={14} strokeWidth={1.75} aria-hidden />)}
       {sign(holds.sheets, t('sheets.count', { count: holds.sheets }), <FileText size={14} strokeWidth={1.75} aria-hidden />)}
+      {sign(holds.readings, t('readings.count', { count: holds.readings }), <BookOpenText size={14} strokeWidth={1.75} aria-hidden />)}
       {sign(holds.files, t('files.count', { count: holds.files }), <Paperclip size={14} strokeWidth={1.75} aria-hidden />)}
     </span>
   )
@@ -194,4 +197,9 @@ export function LibrarySheets({ sheets, step, onChange, heading }: { sheets: Wor
   const brand = useSheetBrand('')
   const facts = useStepFacts()
   return <WorksheetList sheets={sheets} onChange={onChange} scope="library" theme={brand.theme} logo={brand.logo} facts={facts(step)} heading={heading} />
+}
+
+/** An entry's reading texts; each prints from its own print view, with the logo a new workshop would print with. */
+export function LibraryReadings({ entryId, readings, onChange, heading }: { entryId: string; readings: Reading[]; onChange?: (next: Reading[]) => void; /** Off where the place names the texts itself. */ heading?: boolean }) {
+  return <ReadingList readings={readings} onChange={onChange} heading={heading} onPrint={(readingId) => window.open(pageUrl(`/library/${entryId}/print/reading?reading=${encodeURIComponent(readingId)}`), '_blank', 'noopener')} />
 }

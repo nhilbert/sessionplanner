@@ -1,7 +1,8 @@
 /**
  * The basic Markdown of notes, read into blocks: headings (#, ##, ###), lists (-, *, 1.), quotes (>), tables
- * (| a | b | over |---|---|) and paragraphs. What a line holds (bold, italic, code, links) is the page's business
- * (components/Markdown.tsx); the files the app writes (domain/print.ts) keep the text as typed.
+ * (| a | b | over |---|---|) and paragraphs. What a line holds (bold, italic, code, links) is read by
+ * markdownInline.ts, which the page renders from (components/Markdown.tsx); the files the app writes (domain/print.ts)
+ * keep the text as typed.
  */
 export type Align = 'left' | 'center' | 'right' | null
 export type Block =

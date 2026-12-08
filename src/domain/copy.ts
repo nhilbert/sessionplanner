@@ -1,9 +1,10 @@
 import { newId } from './ops.ts'
 import { copyPrinted, printKeys, rulesOfLinked } from './printing.ts'
+import { newReadings } from './readings.ts'
 import { newSlides } from './slides.ts'
 import type { Group, Item, ItemContent, LibraryEntry } from './types.ts'
 
-/** Library entries and copies (docs/concept.md, section 9): content only, never a place. Slides are content and come along; files as copies of their own (server/files.ts). */
+/** Library entries and copies (docs/concept.md, section 9): content only, never a place. Slides, worksheets and reading texts are content and come along; files as copies of their own (server/files.ts). */
 
 export const contentOf = (item: Item): ItemContent => ({
   kind: item.kind,
@@ -19,6 +20,7 @@ export const contentOf = (item: Item): ItemContent => ({
   printRules: item.printRules,
   slides: item.slides,
   worksheets: item.worksheets,
+  readings: item.readings ?? [],
   categoryId: item.categoryId,
   color: item.color,
 })
@@ -69,6 +71,7 @@ export function fromLibrary(entry: LibraryEntry, workshopId: string, dayId: stri
     ...c,
     materials: c.materials.map((m) => ({ ...m, id: newId() })),
     slides: newSlides(c.slides ?? [], newId),
+    readings: newReadings(c.readings, newId),
     id: newId(),
     workshopId,
     dayId,

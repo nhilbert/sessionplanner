@@ -27,6 +27,7 @@ const item = (id: string, over: Partial<Item> = {}): Item => ({
   groups: 1,
   slides: [],
   worksheets: [],
+readings: [],
   categoryId: null,
   color: null,
   ...over,

@@ -174,8 +174,8 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
   }
   app.use('/api/*', guard({ publicUrl, owners, ownerHeader, proxySecret }))
   // Every request body is bounded, checked after the guard so that a foreign request is refused before its body is
-  // read. Uploads, operation batches and the agents' JSON-RPC have their room; everything else (JSON of a few
-  // kilobytes, the OAuth forms and registrations) gets a megabyte.
+  // read. Uploads, operation batches, library entries and the agents' JSON-RPC have their room; everything else
+  // (JSON of a few kilobytes, the OAuth forms and registrations) gets a megabyte.
   const tooLarge = (c: Context) => c.json({ error: 'too_large' }, 413)
   const limits = {
     attachment: bodyLimit({ maxSize: MAX_ATTACHMENT + 64 * 1024, onError: tooLarge }),
@@ -185,9 +185,10 @@ export function createApp({ repo, hub, filesDir, themesDir, staticDir, publicUrl
     ops: bodyLimit({ maxSize: 4 * 1024 * 1024, onError: tooLarge }),
     json: bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge }),
   }
+  // A library entry is saved whole, with its slides, worksheets and reading texts: it takes the room an operation batch has.
   app.use('/api/*', (c, next) => {
     const p = c.req.path
-    const limit = /^\/api\/((workshops|library)\/[^/]+\/attachments|(library\/)?attachments\/[^/]+\/file)$/.test(p) ? limits.attachment : /^\/api\/(workshops\/[^/]+\/assets|library\/assets|themes\/[^/]+\/pool)$/.test(p) ? limits.upload : /^\/api\/(workshops\/[^/]+\/ops|decks|slide-templates(\/[^/]+)?)$/.test(p) ? limits.ops : p === '/api/settings/logo' || /^\/api\/themes\/[^/]+\/logo$/.test(p) ? limits.logo : /^\/api\/themes\/[^/]+\/files$/.test(p) ? limits.themeFile : limits.json
+    const limit = /^\/api\/((workshops|library)\/[^/]+\/attachments|(library\/)?attachments\/[^/]+\/file)$/.test(p) ? limits.attachment : /^\/api\/(workshops\/[^/]+\/assets|library\/assets|themes\/[^/]+\/pool)$/.test(p) ? limits.upload : /^\/api\/(workshops\/[^/]+\/ops|library(\/[^/]+)?|decks|slide-templates(\/[^/]+)?)$/.test(p) ? limits.ops : p === '/api/settings/logo' || /^\/api\/themes\/[^/]+\/logo$/.test(p) ? limits.logo : /^\/api\/themes\/[^/]+\/files$/.test(p) ? limits.themeFile : limits.json
     return limit(c, next)
   })
   // Agents write whole agendas and slide decks in one call, like the app's operation batches.

@@ -28,6 +28,7 @@ export const ITEM_FIELDS = [
   'groups',
   'slides',
   'worksheets',
+  'readings',
   'categoryId',
   'color',
 ] as const

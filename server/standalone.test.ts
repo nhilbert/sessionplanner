@@ -5,10 +5,10 @@ import path from 'node:path'
 import { openDb } from './db.ts'
 import { Repo } from './repo.ts'
 import { filePaths } from './storage.ts'
-import { agendaOf, deckFile, libraryDeckFile, libraryList, libraryOutlineOf, librarySheetFile, outlineOf, sheetFile, STANDALONE_CSP } from './standalone.ts'
+import { agendaOf, deckFile, libraryDeckFile, libraryList, libraryOutlineOf, libraryReadingOf, librarySheetFile, outlineOf, readingOf, sheetFile, STANDALONE_CSP } from './standalone.ts'
 import { hostSlide } from '../src/domain/host.ts'
 import { DEFAULT_TOKENS } from '../src/domain/theme.ts'
-import type { Item, ItemContent, Worksheet } from '../src/domain/types.ts'
+import type { Item, ItemContent, Reading, Worksheet } from '../src/domain/types.ts'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -34,8 +34,12 @@ const sheet = (over: Partial<Worksheet> = {}): Worksheet => ({
   ...over,
 })
 
+// A reading text with every kind of block the notes' Markdown has.
+const READING_TEXT = ['# Feedback geben', '', 'Feedback ist ein **Geschenk**.', 'Mehr dazu im [Leitfaden](https://example.com/leitfaden).', '', '1. Wahrnehmung', '2. Wirkung', '', '- *Wunsch*', '', '> Erst fragen, dann sagen.', '', '| Schritt | Frage |', '|---|:-:|', '| Wunsch | Was wünsche ich mir? |'].join('\n')
+const reading = (over: Partial<Reading> = {}): Reading => ({ id: 'r1', title: 'Feedback geben', text: READING_TEXT, updatedAt: '2026-12-08T09:00:00.000Z', ...over })
+
 function item(over: Partial<Item> & Pick<Item, 'id' | 'dayId' | 'position'>, workshopId: string): Item {
-  return { workshopId, groupId: null, kind: 'block', title: '', description: 'Kurz erklärt', duration: 30, fixedStart: null, goal: 'GEHEIM-ZIEL', method: 'GEHEIM-METHODE', lead: 'GEHEIM-LEITUNG', notes: 'GEHEIM-NOTIZ', materials: [{ id: 'm1', label: 'GEHEIM-MATERIAL', qty: 1 }], attachmentIds: [], printRules: {}, groups: 1, slides: [], worksheets: [], categoryId: null, color: null, ...over }
+  return { workshopId, groupId: null, kind: 'block', title: '', description: 'Kurz erklärt', duration: 30, fixedStart: null, goal: 'GEHEIM-ZIEL', method: 'GEHEIM-METHODE', lead: 'GEHEIM-LEITUNG', notes: 'GEHEIM-NOTIZ', materials: [{ id: 'm1', label: 'GEHEIM-MATERIAL', qty: 1 }], attachmentIds: [], printRules: {}, groups: 1, slides: [], worksheets: [], readings: [], categoryId: null, color: null, ...over }
 }
 
 function setup() {
@@ -51,11 +55,13 @@ function setup() {
   writeFileSync(p.asset(PIC), PNG)
   repo.addAsset({ hash: PIC, mime: 'image/png', size: PNG.length })
   const items: Item[] = [
-    item({ id: 'i1', dayId: day, position: 1, title: 'Einstieg', duration: 45, slides: [{ id: 's1', html: '<section class="slide statement"><h1>Willkommen</h1></section>' }, { id: 's2', html: `<section class="slide figure"><h2>Bild</h2><figure class="main"><img src="asset:${PIC}" alt=""></figure></section>` }] }, id),
+    // a reading without a text is not shown yet
+    item({ id: 'i1', dayId: day, position: 1, title: 'Einstieg', duration: 45, readings: [reading({ id: 'r-leer', title: 'Noch leer', text: ' \n' })], slides: [{ id: 's1', html: '<section class="slide statement"><h1>Willkommen</h1></section>' }, { id: 's2', html: `<section class="slide figure"><h2>Bild</h2><figure class="main"><img src="asset:${PIC}" alt=""></figure></section>` }] }, id),
     item({ id: 'i2', dayId: day, position: 2, kind: 'break', title: '', duration: 15 }, id),
-    item({ id: 'i3', dayId: day, position: 3, kind: 'note', title: 'Raum lüften', duration: 0 }, id),
-    item({ id: 'i4', dayId: day, position: 4, title: 'Reflexion', duration: 60, worksheets: [sheet()], slides: [{ id: 's3', html: '<section class="slide statement"><h1>Zurückschauen</h1></section>' }] }, id),
-    item({ id: 'i5', dayId: null, position: 1, title: 'Im Parkplatz', worksheets: [sheet({ id: 'w-park' })] }, id),
+    // a note is the facilitator's: a reading it holds (from before it was made a note) is shown to nobody
+    item({ id: 'i3', dayId: day, position: 3, kind: 'note', title: 'Raum lüften', duration: 0, readings: [reading({ id: 'r-note', title: 'GEHEIM-LESETEXT', text: 'GEHEIM-NOTIZ im Text' })] }, id),
+    item({ id: 'i4', dayId: day, position: 4, title: 'Reflexion', duration: 60, worksheets: [sheet()], readings: [reading(), reading({ id: 'r2', title: 'Hintergrund', text: 'Woher das Modell kommt.', updatedAt: '2026-12-08T10:00:00.000Z' })], slides: [{ id: 's3', html: '<section class="slide statement"><h1>Zurückschauen</h1></section>' }] }, id),
+    item({ id: 'i5', dayId: null, position: 1, title: 'Im Parkplatz', worksheets: [sheet({ id: 'w-park' })], readings: [reading({ id: 'r-park', title: 'Geparkt' })] }, id),
   ]
   repo.applyOps(id, items.map((record) => ({ op: 'create', entity: 'item', record })))
   repo.setMember(id, 'gast@example.com', 'view', false)
@@ -177,7 +183,7 @@ describe('the agenda and the outline', () => {
     const { src, id } = setup()
     const o = outlineOf(src, id)!
     const outline = JSON.stringify(o)
-    const files = deckFile(src, id, o.slides.map((s) => s.key))!.html + sheetFile(src, id, 'w1')!.html
+    const files = deckFile(src, id, o.slides.map((s) => s.key))!.html + sheetFile(src, id, 'w1')!.html + JSON.stringify(o.readings.map((r) => readingOf(src, id, r.id)))
     for (const s of SECRET) {
       expect(outline).not.toContain(s)
       expect(files).not.toContain(s)
@@ -223,7 +229,7 @@ const ENTRY_SECRET = [...SECRET, GOAL, 'GEHEIM-BESCHREIBUNG', 'GEHEIM-ANHANG', '
 const slide = (id: string, title: string) => ({ id, html: `<section class="slide statement"><h1>${title}</h1></section>` })
 
 function content(over: Partial<ItemContent> = {}): ItemContent {
-  return { kind: 'block', title: 'Baustein', description: 'GEHEIM-BESCHREIBUNG', duration: 30, goal: GOAL, method: 'GEHEIM-METHODE', lead: 'GEHEIM-LEITUNG', notes: 'GEHEIM-NOTIZ', materials: [{ id: 'm1', label: 'GEHEIM-MATERIAL', qty: 1 }], attachmentIds: [], printRules: {}, slides: [], worksheets: [], categoryId: 'GEHEIM-KATEGORIE', color: 'plum', ...over }
+  return { kind: 'block', title: 'Baustein', description: 'GEHEIM-BESCHREIBUNG', duration: 30, goal: GOAL, method: 'GEHEIM-METHODE', lead: 'GEHEIM-LEITUNG', notes: 'GEHEIM-NOTIZ', materials: [{ id: 'm1', label: 'GEHEIM-MATERIAL', qty: 1 }], attachmentIds: [], printRules: {}, slides: [], worksheets: [], readings: [], categoryId: 'GEHEIM-KATEGORIE', color: 'plum', ...over }
 }
 
 function library() {
@@ -236,41 +242,49 @@ function library() {
     // the second slide has no words of its own
     slides: [slide('s1', 'Regeln'), { id: 's2', html: `<section class="slide figure"><figure class="main"><img src="asset:${PIC}" alt=""></figure></section>` }],
     worksheets: [sheet({ id: 'lw1' }), sheet({ id: 'lw-leer', title: 'Noch leer', pages: [] })],
+    // the second has no text yet
+    readings: [reading({ id: 'lr1' }), reading({ id: 'lr-leer', title: 'Noch leer', text: '' })],
   })
   const item = repo.saveLibraryEntry(null, { kind: 'item', title: 'Feedback geben', tags: ['Feedback', 'Kurz'], data: feedback }, [{ id: 'f1', name: 'GEHEIM-ANHANG.pdf', mime: 'application/pdf', size: 10 }])!.id
   const items = [
-    content({ title: 'Ankommen', slides: [slide('g1', 'Hallo'), slide('g2', 'Runde')] }),
+    content({ title: 'Ankommen', slides: [slide('g1', 'Hallo'), slide('g2', 'Runde')], readings: [reading({ id: 'gr1', title: 'Zum Ankommen', text: 'Erst ankommen.' })] }),
     // a cue for the facilitators: nothing of it is shown, as in a workshop
-    content({ kind: 'note', title: 'GEHEIM-HINWEIS', duration: 0, slides: [slide('gn', 'GEHEIM-HINWEIS')], worksheets: [sheet({ id: 'gw-note', title: 'GEHEIM-HINWEIS' })] }),
+    content({ kind: 'note', title: 'GEHEIM-HINWEIS', duration: 0, slides: [slide('gn', 'GEHEIM-HINWEIS')], worksheets: [sheet({ id: 'gw-note', title: 'GEHEIM-HINWEIS' })], readings: [reading({ id: 'gr-note', title: 'GEHEIM-HINWEIS', text: 'GEHEIM-HINWEIS im Text' })] }),
     // a marker's slides are in no deck
     content({ kind: 'marker', title: 'Mittag', duration: 0, slides: [slide('gm', 'Am Marker')] }),
     // a slide under an id the entry has already: the first one stands
-    content({ title: 'Abschluss', slides: [slide('g1', 'Doppelt'), slide('g3', 'Tschüss')], worksheets: [sheet({ id: 'gw1', title: 'Abschlussblatt' })] }),
+    // and a reading under an id the entry has already
+    content({ title: 'Abschluss', slides: [slide('g1', 'Doppelt'), slide('g3', 'Tschüss')], worksheets: [sheet({ id: 'gw1', title: 'Abschlussblatt' })], readings: [reading({ id: 'gr1', title: 'Doppelter Text', text: 'Zweimal.' }), reading({ id: 'gr2', title: 'Zum Abschluss', text: 'Danke.' })] }),
   ]
   const group = repo.saveLibraryEntry(null, { kind: 'group', title: 'Einstieg und Abschluss', data: { items } })!.id
   const bare = repo.saveLibraryEntry(null, { kind: 'item', title: 'Nur Text', data: content({ title: 'Nur Text' }) })!.id
-  const gone = repo.saveLibraryEntry(null, { kind: 'item', title: 'Im Papierkorb', data: content({ title: 'Im Papierkorb', slides: [slide('t1', 'Weg')], worksheets: [sheet({ id: 'tw1' })] }) })!.id
+  // an entry that is a reading text and nothing else
+  const text = repo.saveLibraryEntry(null, { kind: 'item', title: 'Lesetext Zuhören', tags: ['Lesetext'], data: content({ title: 'Lesetext Zuhören', readings: [reading({ id: 'nr1', title: 'Aktives Zuhören', text: 'Zuhören ist *Arbeit*.' })] }) })!.id
+  const gone = repo.saveLibraryEntry(null, { kind: 'item', title: 'Im Papierkorb', data: content({ title: 'Im Papierkorb', slides: [slide('t1', 'Weg')], worksheets: [sheet({ id: 'tw1' })], readings: [reading({ id: 'tr1' })] }) })!.id
   repo.trashLibraryEntry(gone)
-  return { ...base, item, group, bare, gone, feedback, items }
+  return { ...base, item, group, bare, text, gone, feedback, items }
 }
 
 const sectionsOf = (html: string) => [...html.slice(html.indexOf('<body>')).matchAll(/<section class="slide[\s\S]*?<\/section>/g)].map((m) => m[0])
 
 describe('the library', () => {
-  it('lists the entries in use that have a slide or a worksheet with a page, in the library order', () => {
-    const { src, repo, item, group } = library()
-    expect(repo.listLibrary().map((e) => e.title)).toEqual(['Einstieg und Abschluss', 'Feedback geben', 'Nur Text'])
+  it('lists the entries in use that have a slide, a worksheet with a page or a reading with a text, in the library order', () => {
+    const { src, repo, item, group, text } = library()
+    expect(repo.listLibrary().map((e) => e.title)).toEqual(['Einstieg und Abschluss', 'Feedback geben', 'Lesetext Zuhören', 'Nur Text'])
     expect(libraryList(src)).toEqual([
-      { id: group, title: 'Einstieg und Abschluss', tags: [], slides: 3, worksheets: 1, updatedAt: repo.getLibraryEntry(group)!.updatedAt },
-      // the sheet without a page is not counted
-      { id: item, title: 'Feedback geben', tags: ['Feedback', 'Kurz'], slides: 2, worksheets: 1, updatedAt: repo.getLibraryEntry(item)!.updatedAt },
+      // the reading of the note and the second one under the same id are not counted
+      { id: group, title: 'Einstieg und Abschluss', tags: [], slides: 3, worksheets: 1, readings: 2, updatedAt: repo.getLibraryEntry(group)!.updatedAt },
+      // the sheet without a page is not counted, nor the reading without a text
+      { id: item, title: 'Feedback geben', tags: ['Feedback', 'Kurz'], slides: 2, worksheets: 1, readings: 1, updatedAt: repo.getLibraryEntry(item)!.updatedAt },
+      // an entry that has only a reading is listed
+      { id: text, title: 'Lesetext Zuhören', tags: ['Lesetext'], slides: 0, worksheets: 0, readings: 1, updatedAt: repo.getLibraryEntry(text)!.updatedAt },
     ])
   })
 
   it('gives the outline of an entry: its slides by their own ids, its worksheets, the theme of the settings', () => {
     const { src, repo, item, bare } = library()
     const o = libraryOutlineOf(src, item)!
-    expect(Object.keys(o)).toEqual(['id', 'title', 'tags', 'theme', 'updatedAt', 'slides', 'worksheets', 'themeVersion'])
+    expect(Object.keys(o)).toEqual(['id', 'title', 'tags', 'theme', 'updatedAt', 'slides', 'worksheets', 'readings', 'themeVersion'])
     expect(o).toMatchObject({ id: item, title: 'Feedback geben', tags: ['Feedback', 'Kurz'], theme: 'default', updatedAt: repo.getLibraryEntry(item)!.updatedAt })
     // a slide without words of its own is called by its item
     expect(o.slides.map((s) => [s.key, s.n, s.title, s.item])).toEqual([
@@ -284,7 +298,7 @@ describe('the library', () => {
     ])
     expect(Object.keys(o.worksheets[0])).toEqual(['id', 'title', 'item', 'pages', 'paper', 'updatedAt', 'version'])
     // an entry with nothing to show is in no list, and has an outline that says so
-    expect(libraryOutlineOf(src, bare)).toMatchObject({ title: 'Nur Text', slides: [], worksheets: [] })
+    expect(libraryOutlineOf(src, bare)).toMatchObject({ title: 'Nur Text', slides: [], worksheets: [], readings: [] })
   })
 
   it('tells the items of a group entry apart, leaves out notes and a marker\'s slides, and takes the first of two slides under one id', () => {
@@ -360,7 +374,7 @@ describe('the library', () => {
   it('never carries notes, lead, method, material, goal, description, files, print rules, category or colour', () => {
     const { src, repo, item, group, bare } = library()
     const outlines = [item, group, bare].map((id) => libraryOutlineOf(src, id)!)
-    const data = JSON.stringify([libraryList(src), outlines])
+    const data = JSON.stringify([libraryList(src), outlines, [item, group].flatMap((id) => libraryOutlineOf(src, id)!.readings.map((r) => libraryReadingOf(src, id, r.id)!))])
     const files = [item, group].flatMap((id) => {
       const o = libraryOutlineOf(src, id)!
       return [libraryDeckFile(src, id, o.slides.map((s) => s.key))!.html, ...o.worksheets.filter((w) => w.pages).map((w) => librarySheetFile(src, id, w.id)!.html)]
@@ -421,5 +435,141 @@ describe('the library', () => {
     expect(after.worksheets[0].version).not.toBe(before.worksheets[0].version)
     expect(after.worksheets[1].version).toBe(before.worksheets[1].version)
     expect(libraryDeckFile(src, item, ['s1', 's2'])!.version).not.toBe(deck)
+  })
+})
+
+describe('reading texts', () => {
+  const BLOCKS = [
+    { type: 'h', level: 1, runs: [{ text: 'Feedback geben' }] },
+    { type: 'p', lines: [[{ text: 'Feedback ist ein ' }, { text: 'Geschenk', bold: true }, { text: '.' }], [{ text: 'Mehr dazu im ' }, { text: 'Leitfaden', href: 'https://example.com/leitfaden' }, { text: '.' }]] },
+    { type: 'ol', items: [[{ text: 'Wahrnehmung' }], [{ text: 'Wirkung' }]] },
+    { type: 'ul', items: [[{ text: 'Wunsch', italic: true }]] },
+    { type: 'quote', blocks: [{ type: 'p', lines: [[{ text: 'Erst fragen, dann sagen.' }]] }] },
+    { type: 'table', head: [[{ text: 'Schritt' }], [{ text: 'Frage' }]], align: [null, 'center'], rows: [[[{ text: 'Wunsch' }], [{ text: 'Was wünsche ich mir?' }]]] },
+  ]
+
+  it('are listed in the outline of a workshop: those of placed steps that have a text, in agenda order', () => {
+    const { src, id, day } = setup()
+    const o = outlineOf(src, id)!
+    expect(Object.keys(o)).toEqual(['id', 'title', 'dates', 'theme', 'slides', 'worksheets', 'readings', 'agenda', 'agendaVersion', 'themeVersion'])
+    // not the one without a text, not the note's, not the parked step's
+    expect(o.readings).toEqual([
+      { id: 'r1', title: 'Feedback geben', itemId: 'i4', dayId: day, updatedAt: '2026-12-08T09:00:00.000Z', version: o.readings[0].version },
+      { id: 'r2', title: 'Hintergrund', itemId: 'i4', dayId: day, updatedAt: '2026-12-08T10:00:00.000Z', version: o.readings[1].version },
+    ])
+    expect(o.readings.map((r) => r.version)).toEqual([expect.stringMatching(/^[0-9a-f]{16}$/), expect.stringMatching(/^[0-9a-f]{16}$/)])
+    expect(o.readings[0].version).not.toBe(o.readings[1].version)
+  })
+
+  it('give a reading as the blocks of its text, every line as runs, and nothing else of its step', () => {
+    const { src, id } = setup()
+    const r = readingOf(src, id, 'r1')!
+    expect(r).toEqual({ id: 'r1', title: 'Feedback geben', updatedAt: '2026-12-08T09:00:00.000Z', version: outlineOf(src, id)!.readings[0].version, blocks: BLOCKS })
+    expect(Object.keys(r)).toEqual(['id', 'title', 'updatedAt', 'version', 'blocks'])
+    // plain data: it survives the wire as it is
+    expect(JSON.parse(JSON.stringify(r))).toEqual(r)
+    for (const s of [...SECRET, GOAL, 'Kurz erklärt', 'Reflexion']) expect(JSON.stringify(r)).not.toContain(s)
+  })
+
+  it('are nothing for a reading without a text, of a note, of a parked step, of another workshop or of no workshop', () => {
+    const { src, repo, id } = setup()
+    for (const hidden of ['r-leer', 'r-note', 'r-park', 'nope', '']) expect(readingOf(src, id, hidden), hidden).toBeNull()
+    const other = repo.createWorkshop({ title: 'Anders' }).workshop.id
+    expect(readingOf(src, other, 'r1')).toBeNull()
+    expect(readingOf(src, 'nope', 'r1')).toBeNull()
+    // the note's and the parked step's are stored, and still in no answer
+    const stored = JSON.stringify(repo.loadWorkshop(id)!.items.map((i) => i.readings))
+    for (const hidden of ['GEHEIM-LESETEXT', 'Geparkt', 'Noch leer']) {
+      expect(stored).toContain(hidden)
+      expect(JSON.stringify(outlineOf(src, id))).not.toContain(hidden)
+    }
+    // a step made a note takes its readings out of sight; back on a day as a unit, the parked one shows
+    repo.applyOps(id, [{ op: 'set', entity: 'item', id: 'i4', fields: { kind: 'note' } }, { op: 'set', entity: 'item', id: 'i5', fields: { dayId: repo.loadWorkshop(id)!.days[0].id, position: 9 } }])
+    expect(outlineOf(src, id)!.readings.map((r) => r.id)).toEqual(['r-park'])
+    expect(readingOf(src, id, 'r1')).toBeNull()
+    expect(readingOf(src, id, 'r-park')).toMatchObject({ title: 'Geparkt' })
+  })
+
+  it('take the first of two readings under one id, in a workshop as in an entry', () => {
+    const { src, repo, id, day } = setup()
+    repo.applyOps(id, [{ op: 'create', entity: 'item', record: item({ id: 'i6', dayId: day, position: 5, title: 'Später', readings: [reading({ title: 'Doppelter Text', text: 'Zweimal.' })] }, id) }])
+    expect(outlineOf(src, id)!.readings.map((r) => [r.id, r.title, r.itemId])).toEqual([['r1', 'Feedback geben', 'i4'], ['r2', 'Hintergrund', 'i4']])
+    expect(readingOf(src, id, 'r1')!.title).toBe('Feedback geben')
+  })
+
+  it('tell a change of the title or the text by the version, and none where anything else changed', () => {
+    const { src, repo, id } = setup()
+    const before = outlineOf(src, id)!.readings
+    const i4 = () => repo.loadWorkshop(id)!.items.find((i) => i.id === 'i4')!
+    repo.applyOps(id, [{ op: 'set', entity: 'item', id: 'i4', fields: { notes: 'Andere Notiz', method: 'Anders', readings: i4().readings.map((r) => ({ ...r, updatedAt: '2026-12-09T09:00:00.000Z' })) } }])
+    expect(outlineOf(src, id)!.readings.map((r) => r.version)).toEqual(before.map((r) => r.version))
+    expect(readingOf(src, id, 'r1')!.version).toBe(before[0].version)
+    repo.applyOps(id, [{ op: 'set', entity: 'item', id: 'i4', fields: { readings: [{ ...i4().readings[0], text: `${READING_TEXT}\n\nUnd ein Satz mehr.` }, { ...i4().readings[1], title: 'Zum Hintergrund' }] } }])
+    const after = outlineOf(src, id)!.readings
+    expect(after[0].version).not.toBe(before[0].version)
+    expect(after[1].version).not.toBe(before[1].version)
+    expect(readingOf(src, id, 'r1')!.version).toBe(after[0].version)
+    // title and text are told apart: moving words from one to the other is a change
+    const version = (title: string, text: string) => {
+      repo.applyOps(id, [{ op: 'set', entity: 'item', id: 'i4', fields: { readings: [reading({ title, text })] } }])
+      return readingOf(src, id, 'r1')!.version
+    }
+    expect(version('a', 'b c')).not.toBe(version('a b', 'c'))
+  })
+
+  it('never carry a link that is not a web or mail address, nor markup', () => {
+    const { src, repo, id } = setup()
+    repo.applyOps(id, [{ op: 'set', entity: 'item', id: 'i4', fields: { readings: [reading({ text: '[Klick](javascript:alert`1`) und [Datei](file:///etc/passwd) und [Mail](mailto:hallo@example.com)\n\n<script>alert(1)</script>' })] } }])
+    const r = readingOf(src, id, 'r1')!
+    const runs = r.blocks.flatMap((b) => (b.type === 'p' ? b.lines.flat() : []))
+    expect(runs.filter((x) => x.href).map((x) => [x.text, x.href])).toEqual([['Mail', 'mailto:hallo@example.com']])
+    expect(JSON.stringify(r)).not.toMatch(/javascript:|file:/)
+    // what looks like markup is a run of text, which a program sets as text
+    expect(r.blocks[1]).toEqual({ type: 'p', lines: [[{ text: '<script>alert(1)</script>' }]] })
+    for (const run of runs) expect(Object.keys(run).every((k) => ['text', 'bold', 'italic', 'code', 'href'].includes(k))).toBe(true)
+  })
+
+  it('are listed in the outline of a library entry with the title of their item, and given one by one', () => {
+    const { src, item, group, text, bare } = library()
+    const o = libraryOutlineOf(src, item)!
+    // not the one without a text
+    expect(o.readings).toEqual([{ id: 'lr1', title: 'Feedback geben', item: 'Feedback geben', updatedAt: '2026-12-08T09:00:00.000Z', version: o.readings[0].version }])
+    expect(libraryReadingOf(src, item, 'lr1')).toEqual({ id: 'lr1', title: 'Feedback geben', updatedAt: '2026-12-08T09:00:00.000Z', version: o.readings[0].version, blocks: BLOCKS })
+    // the same text gives the same version and blocks as in a workshop
+    const { src: other, id } = setup()
+    expect(libraryReadingOf(src, item, 'lr1')).toEqual({ ...readingOf(other, id, 'r1')!, id: 'lr1' })
+    // a group: its items told apart, the note left out, the first of two under one id
+    expect(libraryOutlineOf(src, group)!.readings.map((r) => [r.id, r.title, r.item])).toEqual([
+      ['gr1', 'Zum Ankommen', 'Ankommen'],
+      ['gr2', 'Zum Abschluss', 'Abschluss'],
+    ])
+    expect(libraryReadingOf(src, group, 'gr1')).toMatchObject({ title: 'Zum Ankommen', blocks: [{ type: 'p', lines: [[{ text: 'Erst ankommen.' }]] }] })
+    expect(libraryReadingOf(src, group, 'gr-note')).toBeNull()
+    // an entry that is a reading and nothing else
+    expect(libraryOutlineOf(src, text)).toMatchObject({ title: 'Lesetext Zuhören', slides: [], worksheets: [], readings: [{ id: 'nr1', title: 'Aktives Zuhören', item: 'Lesetext Zuhören' }] })
+    expect(libraryReadingOf(src, text, 'nr1')!.blocks).toEqual([{ type: 'p', lines: [[{ text: 'Zuhören ist ' }, { text: 'Arbeit', italic: true }, { text: '.' }]] }])
+    expect(libraryOutlineOf(src, bare)!.readings).toEqual([])
+  })
+
+  it('are nothing for an unknown entry, a reading without a text, of another entry or of an entry in the trash', () => {
+    const { src, repo, item, group, text, gone } = library()
+    expect(libraryReadingOf(src, 'nope', 'lr1')).toBeNull()
+    expect(libraryReadingOf(src, item, 'lr-leer')).toBeNull()
+    expect(libraryReadingOf(src, item, 'gr1')).toBeNull()
+    expect(libraryReadingOf(src, group, 'lr1')).toBeNull()
+    expect(libraryReadingOf(src, item, 'nope')).toBeNull()
+    expect(libraryReadingOf(src, gone, 'tr1')).toBeNull()
+    repo.trashLibraryEntry(text)
+    expect(libraryReadingOf(src, text, 'nr1')).toBeNull()
+    expect(libraryOutlineOf(src, text)).toBeNull()
+    expect(libraryList(src).map((l) => l.id)).not.toContain(text)
+  })
+
+  it('carry only the title and the text of a reading: never notes, lead, method, material, goal or description of its entry', () => {
+    const { src, repo, item, group, text } = library()
+    const answers = JSON.stringify([item, group, text].flatMap((id) => libraryOutlineOf(src, id)!.readings.map((r) => libraryReadingOf(src, id, r.id)!)))
+    expect(answers).toContain('Geschenk')
+    for (const s of ENTRY_SECRET) expect(answers).not.toContain(s)
+    expect(JSON.stringify(repo.listLibrary())).toContain('GEHEIM-HINWEIS im Text')
   })
 })

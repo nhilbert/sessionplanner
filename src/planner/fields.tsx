@@ -254,6 +254,7 @@ export function newItem(t: TFunction, workshopId: string, dayId: string | null, 
     groups: 1,
     slides: [],
     worksheets: [],
+    readings: [],
     categoryId: null,
     color: null,
   }

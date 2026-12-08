@@ -6,7 +6,7 @@ import { copyEntryFiles, copyToLibrary, removeFiles } from './files.ts'
 import { BadRequest, isCalendarDate, MAX_OPS, validateLibraryEntry, validateNewWorkshop, validateOps } from './validate.ts'
 import { listThemes, THEME_NAME } from './themes.ts'
 import { filePaths } from './storage.ts'
-import type { Category, Day, Group, Item, ItemContent, ItemKind, LibraryEntry, LibraryEntryInput, Material, PackingState, PaletteKey, Paper, PrintMode, PrintRule, Slide, Worksheet, WorkshopState, WorkshopSummary } from '../src/domain/types.ts'
+import type { Category, Day, Group, Item, ItemContent, ItemKind, LibraryEntry, LibraryEntryInput, Material, PackingState, PaletteKey, Paper, PrintMode, PrintRule, Reading, Slide, Worksheet, WorkshopState, WorkshopSummary } from '../src/domain/types.ts'
 import { DEFAULT_TIMEZONE, TRASH_DAYS, ZERO_KINDS } from '../src/domain/types.ts'
 import { changeTags } from '../src/domain/tags.ts'
 import { newId, type Op } from '../src/domain/ops.ts'
@@ -15,6 +15,7 @@ import { clockIn, formatTime, LONG_STRETCH, parseTime, scheduleDay } from '../sr
 import { packingKey, workshopPacking } from '../src/domain/packing.ts'
 import { copyPrinted, isPrintable, mapRules, ruleLabel, ruleOf, rulesWithNewSheets, printWords, withRule } from '../src/domain/printing.ts'
 import { MAX_SHEET_PAGES, MAX_WORKSHEETS, normalizeSheetHtml, SHEET_BLOCKS, SHEET_FORMAT, sheetBlocks, splitPages, worksheetAssets } from '../src/domain/sheets.ts'
+import { firstLines, MAX_READING_TEXT, MAX_READING_TITLE, MAX_READINGS, newReadings } from '../src/domain/readings.ts'
 import { slideText as pageText } from '../src/domain/slides.ts'
 import { DECK_DEFAULTS, deckOf } from '../src/domain/deck.ts'
 import { POOL_KINDS, type PoolKind, type ThemeInfo, titleOfTheme } from '../src/domain/theme.ts'
@@ -332,7 +333,7 @@ export class Ops {
 
   /** Fresh content with the defaults for the kind (itemFields lays the agent's fields over it, a duration included). */
   private blankContent(kind: ItemKind = 'block'): ItemContent {
-    return { kind, title: '', description: '', duration: ZERO_KINDS.includes(kind) ? 0 : kind === 'break' ? 15 : 30, goal: '', method: '', lead: '', notes: '', materials: [], attachmentIds: [], printRules: {}, slides: [], worksheets: [], categoryId: null, color: null }
+    return { kind, title: '', description: '', duration: ZERO_KINDS.includes(kind) ? 0 : kind === 'break' ? 15 : 30, goal: '', method: '', lead: '', notes: '', materials: [], attachmentIds: [], printRules: {}, slides: [], worksheets: [], readings: [], categoryId: null, color: null }
   }
 
   /** The content fields an input carries, title aside: whether the agent meant to change an item's content. */
@@ -378,6 +379,8 @@ export class Ops {
       groups: (i.groups ?? 1) > 1 ? i.groups : undefined,
       slides: i.slides.length || undefined,
       worksheets: (i.worksheets ?? []).length ? i.worksheets.map((w) => `${w.title} (${w.pages.length} ${w.pages.length === 1 ? 'page' : 'pages'}, ${w.paper})`) : undefined,
+      // the reading texts by title; the reading_* tools read and change them
+      readings: (i.readings ?? []).map((r) => r.title),
     })
   }
 
@@ -467,6 +470,8 @@ export class Ops {
         category: c.categoryId,
         color: full ? c.color : undefined,
         slides: full ? (c.slides ?? []).map((x, i) => ({ n: i + 1, id: x.id, layout: slideLayout(x.html), title: slideTitle(x.html) })) : c.slides?.length || undefined,
+        // the reading texts by title (in full with id and length); the reading_* tools read and change them
+        readings: full ? (c.readings ?? []).map((r, i) => ({ n: i + 1, id: r.id, title: r.title, length: r.text.length })) : (c.readings ?? []).map((r) => r.title),
       })
     return compact({ id: e.id, kind: e.kind, title: e.title, tags: e.tags.length ? e.tags : undefined, item: e.kind === 'item' ? content(e.data) : undefined, items: e.kind === 'group' ? e.data.items.map(content) : undefined })
   }
@@ -1105,6 +1110,116 @@ export class Ops {
     return { ...this.worksheetList(targetOf(input)), removed: gone.size }
   }
 
+  // ---------- reading texts (src/domain/readings.ts) ----------
+
+  /** Where reading texts live: a unit of a workshop (workshop + item) or of a library entry; only units have them. */
+  private readingTarget(input: SlideTargetInput, write = false): { where: Record<string, string>; readings: Reading[]; save: (readings: Reading[]) => void } {
+    const check = (kind: ItemKind) => {
+      if (write && kind !== 'block') throw new BadRequest('only units (kind block) have reading texts')
+    }
+    if (input.workshop !== undefined && input.entry !== undefined) throw new BadRequest('give either workshop and item or entry, not both')
+    if (input.workshop !== undefined) {
+      if (input.item === undefined) throw new BadRequest('give the item of the workshop')
+      const s = this.state(input.workshop)
+      const item = this.item(s, input.item)
+      check(item.kind)
+      return { where: { item: item.title || item.id }, readings: item.readings ?? [], save: (readings) => this.apply(s.workshop.id, [{ op: 'set', entity: 'item', id: item.id, fields: { readings } }]) }
+    }
+    if (input.entry === undefined) throw new BadRequest('give a workshop and its item, or a library entry')
+    const entry = this.entry(input.entry)
+    if (entry.kind === 'item') {
+      check(entry.data.kind)
+      return { where: { entry: entry.title }, readings: entry.data.readings ?? [], save: (readings) => void this.saveEntry(entry.id, { kind: 'item', title: entry.title, data: { ...entry.data, readings } }) }
+    }
+    if (input.item === undefined) throw new BadRequest(`"${entry.title}" is a group: give the item inside it, by title or number (${this.memberNames(entry)})`)
+    const index = this.member(entry, input.item)
+    const content = entry.data.items[index]
+    check(content.kind)
+    return {
+      where: { entry: entry.title, item: content.title || String(index + 1) },
+      readings: content.readings ?? [],
+      save: (readings) => void this.saveEntry(entry.id, { kind: 'group', title: entry.title, data: { items: entry.data.items.map((c, n) => (n === index ? { ...c, readings } : c)) } }),
+    }
+  }
+
+  /** The index of a reading given by id, title or number (1 = first). */
+  private readingIndex(t: { where: Record<string, string>; readings: Reading[] }, ref: string | number): number {
+    const n = typeof ref === 'number' ? ref : /^\d+$/.test(ref) ? Number(ref) : null
+    const index = n !== null ? n - 1 : t.readings.findIndex((x) => x.id === ref || x.title.toLowerCase() === String(ref).trim().toLowerCase())
+    if (index < 0 || index >= t.readings.length) throw new BadRequest(`no reading text "${ref}" (${t.where.entry ? 'the entry' : 'the item'} has ${t.readings.length})`)
+    return index
+  }
+
+  /** A reading's title as it is stored: trimmed, not empty, within the limit. */
+  private readingTitle(title: string): string {
+    const trimmed = title.trim()
+    if (!trimmed) throw new BadRequest('a reading text needs a title')
+    if (trimmed.length > MAX_READING_TITLE) throw new BadRequest(`the title of a reading text has at most ${MAX_READING_TITLE} characters (this one has ${trimmed.length})`)
+    return trimmed
+  }
+
+  /** A reading's text as it is stored: Markdown as given, with plain line ends; it has to say something. */
+  private readingText(text: string): string {
+    const plain = text.replace(/\r\n?/g, '\n')
+    if (!plain.trim()) throw new BadRequest('a reading text needs its text (Markdown as in the notes)')
+    if (plain.length > MAX_READING_TEXT) throw new BadRequest(`a reading text has at most ${MAX_READING_TEXT} characters (this one has ${plain.length}): split it into several`)
+    return plain
+  }
+
+  /** A reading in a list: its length and first lines; `full` gives the whole text instead. */
+  private readingView(r: Reading, n: number, full: boolean) {
+    return compact({ n, id: r.id, title: r.title, updatedAt: r.updatedAt, length: r.text.length, firstLines: full ? undefined : firstLines(r.text), text: full ? r.text : undefined })
+  }
+
+  /** The reading texts of a unit or library entry: number, id, title, length and first lines. */
+  readingList(input: SlideTargetInput) {
+    const t = this.readingTarget(input)
+    return { ...t.where, count: t.readings.length, readings: t.readings.map((r, i) => this.readingView(r, i + 1, false)) }
+  }
+
+  /** One reading text in full. */
+  readingGet(input: SlideTargetInput & { reading: string | number }) {
+    const t = this.readingTarget(input)
+    const index = this.readingIndex(t, input.reading)
+    return { ...t.where, ...this.readingView(t.readings[index], index + 1, true) }
+  }
+
+  /** Adds a reading text at the end; answers with its id and the list. */
+  readingAdd(input: SlideTargetInput & { title: string; text: string }) {
+    const t = this.readingTarget(input, true)
+    if (t.readings.length >= MAX_READINGS) throw new BadRequest(`at most ${MAX_READINGS} reading texts on a step`)
+    const reading: Reading = { id: newId(), title: this.readingTitle(input.title), text: this.readingText(input.text), updatedAt: new Date().toISOString() }
+    t.save([...t.readings, reading])
+    return { ...this.readingList(targetOf(input)), added: t.readings.length + 1, id: reading.id }
+  }
+
+  /** Changes one reading text: its title, its whole text, or exact pieces of the text (replace, every occurrence). Its date changes with it. */
+  readingUpdate(input: SlideTargetInput & { reading: string | number; title?: string; text?: string; replace?: { find: string; with: string }[] }) {
+    const t = this.readingTarget(input, true)
+    const index = this.readingIndex(t, input.reading)
+    const before = t.readings[index]
+    if (input.text !== undefined && input.replace !== undefined) throw new BadRequest('give text (the whole text) or replace (pieces of it), not both')
+    if (input.title === undefined && input.text === undefined && !input.replace?.length) throw new BadRequest('nothing to change: give title, text or replace')
+    let text = input.text === undefined ? before.text : input.text
+    for (const r of input.replace ?? []) {
+      if (!r.find) throw new BadRequest('find must not be empty')
+      if (!text.includes(r.find)) throw new BadRequest(`"${r.find}" does not occur in the text (reading_get shows it as stored)`)
+      text = text.split(r.find).join(r.with)
+    }
+    const reading: Reading = { ...before, title: input.title === undefined ? before.title : this.readingTitle(input.title), text: text === before.text ? before.text : this.readingText(text), updatedAt: new Date().toISOString() }
+    t.save(t.readings.map((r, i) => (i === index ? reading : r)))
+    return { ...this.readingList(targetOf(input)), updated: this.readingView(reading, index + 1, true) }
+  }
+
+  readingRemove(input: SlideTargetInput & { reading?: string | number; readings?: (string | number)[] }) {
+    const t = this.readingTarget(input, true)
+    const refs = [...(input.readings ?? []), ...(input.reading !== undefined ? [input.reading] : [])]
+    if (!refs.length) throw new BadRequest('give the reading text (id, title or number) or reading texts to remove')
+    const gone = new Set(refs.map((r) => t.readings[this.readingIndex(t, r)].id))
+    t.save(t.readings.filter((x) => !gone.has(x.id)))
+    return { ...this.readingList(targetOf(input)), removed: gone.size }
+  }
+
   /** The decks of the pool, and the slides whose deck, caption or text match every word of the query (all of them without one), at most 60. */
   poolSearch(input: { query?: string; deck?: string; layout?: string } = {}) {
     const words = (input.query ?? '').toLowerCase().split(/\s+/).filter(Boolean)
@@ -1212,7 +1327,7 @@ export class Ops {
     return this.repo.listLibrary().map((e) => this.libraryView(e))
   }
 
-  /** One entry in full (notes, colour, the slides), to read before changing it. */
+  /** One entry in full (notes, colour, the slides, the reading texts by title), to read before changing it. */
   libraryGet(ref: string) {
     return this.libraryView(this.entry(ref), true)
   }
@@ -1271,7 +1386,7 @@ export class Ops {
   }
 
   private content(i: Item | ItemContent): ItemContent {
-    return { kind: i.kind, title: i.title, description: i.description, duration: i.duration, goal: i.goal, method: i.method, lead: i.lead, notes: i.notes, materials: i.materials.map((m) => ({ ...m, id: newId() })), attachmentIds: i.attachmentIds, slides: (i.slides ?? []).map((s) => ({ ...s, id: newId() })), ...copyPrinted(i, (id) => id, newId), categoryId: i.categoryId, color: i.color }
+    return { kind: i.kind, title: i.title, description: i.description, duration: i.duration, goal: i.goal, method: i.method, lead: i.lead, notes: i.notes, materials: i.materials.map((m) => ({ ...m, id: newId() })), attachmentIds: i.attachmentIds, slides: (i.slides ?? []).map((s) => ({ ...s, id: newId() })), readings: newReadings(i.readings, newId), ...copyPrinted(i, (id) => id, newId), categoryId: i.categoryId, color: i.color }
   }
 
   /** Saves an item, or a group with its items, of a workshop to the library: a copy, its files too. */

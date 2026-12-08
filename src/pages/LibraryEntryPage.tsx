@@ -18,7 +18,7 @@ import Swatches from '@/components/Swatches'
 import { reportFailure } from '@/api'
 import { DurationField, TextField } from '@/planner/fields'
 import { Materials } from '@/planner/ItemPanel'
-import { EntryFileLinks, EntryFiles, entryPath, type FromList, GroupSlideViewer, LibrarySheets, LibrarySlideEditor, railOf, sectionName, slideList, useLibraryTheme, useReadOnReturn } from '@/library/parts'
+import { EntryFileLinks, EntryFiles, entryPath, type FromList, GroupSlideViewer, LibraryReadings, LibrarySheets, LibrarySlideEditor, railOf, sectionName, slideList, useLibraryTheme, useReadOnReturn } from '@/library/parts'
 import { SlideStrip } from '@/slides/SlideStrip'
 import { SlideView } from '@/slides/SlideView'
 
@@ -333,6 +333,7 @@ function ItemBody({ entry, owner, theme, categories, known, onSave, onTags, onSl
   const color = itemColor(i, categories)
   const timed = i.kind === 'block' || i.kind === 'break'
   const sheets = i.worksheets ?? []
+  const readings = i.readings ?? []
   const said = !!i.description.trim() || factsOf(i).length > 0
 
   const about = (owner || said) && (
@@ -396,6 +397,12 @@ function ItemBody({ entry, owner, theme, categories, known, onSave, onTags, onSl
         {i.kind === 'block' && (owner || sheets.length > 0) && (
           <Block title={sheets.length ? t('sheets.count', { count: sheets.length }) : t('sheets.title')}>
             <LibrarySheets heading={false} sheets={sheets} step={i} onChange={owner ? (worksheets) => set({ worksheets, printRules: rulesWithNewSheets(i.printRules, i.worksheets, worksheets) }) : undefined} />
+          </Block>
+        )}
+
+        {i.kind === 'block' && (owner || readings.length > 0) && (
+          <Block title={readings.length ? t('readings.count', { count: readings.length }) : t('readings.title')}>
+            <LibraryReadings heading={false} entryId={entry.id} readings={readings} onChange={owner ? (next) => set({ readings: next }) : undefined} />
           </Block>
         )}
 
@@ -545,6 +552,12 @@ function GroupBody({ entry, owner, theme, categories, known, onTags }: { entry: 
                       <div>
                         <div className={cx(label, 'mb-1.5')}>{t('sheets.count', { count: sheets.length })}</div>
                         <LibrarySheets heading={false} sheets={sheets} step={i} />
+                      </div>
+                    )}
+                    {i.kind === 'block' && (i.readings ?? []).length > 0 && (
+                      <div>
+                        <div className={cx(label, 'mb-1.5')}>{t('readings.count', { count: (i.readings ?? []).length })}</div>
+                        <LibraryReadings heading={false} entryId={entry.id} readings={i.readings ?? []} />
                       </div>
                     )}
                     {i.kind !== 'note' && (owner ? <EntryFiles entry={entry} item={n} compact /> : <EntryFileLinks entry={entry} item={n} />)}
