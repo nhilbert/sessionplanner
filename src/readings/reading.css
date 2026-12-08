@@ -1,0 +1,66 @@
+/* A reading text as it reads (src/readings): the notes' Markdown at a size to read, its headings ordering the text.
+   Not in a layer, so these win over the utility classes the Markdown component sets for the notes. */
+.reading-body [role='heading'] {
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 1.4em 0 0.4em;
+}
+.reading-body [role='heading'][aria-level='3'] {
+  font-size: 1.35em;
+}
+.reading-body [role='heading'][aria-level='4'] {
+  font-size: 1.15em;
+}
+.reading-body [role='heading'][aria-level='5'] {
+  font-size: 1em;
+}
+.reading-body > :first-child {
+  margin-top: 0;
+}
+.reading-body > :last-child {
+  margin-bottom: 0;
+}
+.reading-body p,
+.reading-body ul,
+.reading-body ol {
+  margin: 0.65em 0;
+}
+.reading-body li {
+  margin: 0.2em 0;
+}
+.reading-body blockquote,
+.reading-body .md-table {
+  margin: 0.9em 0;
+}
+.reading-body blockquote > :first-child {
+  margin-top: 0;
+}
+.reading-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* On paper (ReadingPrint.tsx): the text flows over as many pages as it needs. A heading stays with what follows it,
+   a line of a list, a row and a short quote stay whole, and a table takes the width it has instead of being moved. */
+.reading-paper .reading-body {
+  font-size: 11.5pt;
+  line-height: 1.5;
+}
+.reading-paper .reading-body code {
+  background: #f1f0ec;
+}
+.reading-paper .reading-body .md-table {
+  overflow: visible;
+}
+@media print {
+  .reading-paper .reading-body [role='heading'] {
+    break-after: avoid;
+  }
+  .reading-paper .reading-body p {
+    orphans: 3;
+    widows: 3;
+  }
+  .reading-paper .reading-body li,
+  .reading-paper .reading-body tr {
+    break-inside: avoid;
+  }
+}

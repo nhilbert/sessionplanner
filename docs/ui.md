@@ -86,14 +86,18 @@ Opened from the agenda, an entry's details stand in the sidebar; from there they
   start is the computed time with "fix" beside it; fixed, it is a field with the way back to the agenda's flow.
 - **The category's menu holds the colour.** An own colour instead of the category's is a rare choice: it stands at
   the foot of that menu, not as a row of its own.
-- **What an entry carries is a section that folds**: notes, material, files, slides, worksheets, each with how much
+- **What an entry carries is a section that folds**: notes, material, files, slides, worksheets, reading texts, each with how much
   it holds and, folded, a line of what that is. What is folded is remembered on the device for all entries. A section
   without content is its head alone where the head can add to it (material).
 - **Notes stand formatted, as they read.** A click into them turns them into the field, at the word clicked, and
   leaving the field shows them formatted again; a link in them is followed and words can be marked by dragging
   without the field opening. Empty notes are the field at once. The same for a workshop's notes and the text of a note in the agenda.
+- **A reading text is a line, and opens to be read.** Its title, how many words it has and how it begins; a click
+  shows it as it reads, its ⋯ edits, prints and deletes it (deleting asks first, as a text cannot be brought back).
+  It is written in a dialog: the title, the notes' field, and beside it the text as it will read; on a narrow screen
+  one of the two at a time. Nothing is stored until "Save", and leaving with changes asks first.
 - **Large, the same parts stand in two columns** in place of the agenda: what is written on the left (title, goal,
-  notes, slides), the facts on the right (time, category, material, files, worksheets). The agenda stays beside it as
+  notes, slides), the facts on the right (time, category, material, files, worksheets, reading texts). The agenda stays beside it as
   a slim list of the days' entries with their starts, and the head leads to the entry before and after. "To the
   agenda" and Escape make the details small again (Escape leaves a field first); an entry opened anew starts small.
   Back in the agenda, the entry that is open is shown: out of a folded group, on its day, in view. Where the room is
@@ -195,7 +199,7 @@ No strip of marks beside the agenda.
   one, then the groups. A section's head is the category's dot, its name in the title face, and how many entries it
   holds and how long they run together. A sort (title, length, made, changed) orders the entries inside a section.
 - **Filters stand beside the entries where there is room** (from `lg`): the sections, what an entry holds
-  (slides, worksheets, files) and the tags. Every option carries the number of entries it would show; one that
+  (slides, worksheets, reading texts, files) and the tags. Every option carries the number of entries it would show; one that
   would show none cannot be chosen. A chosen option is a fill in `accent-soft`. On a narrower screen the sections are
   chips under the search field, the chosen one in `brand` as in a segmented control, and the other filters open as a
   sheet from the round button beside the search, with the sort and the theme to look in. The search and the chips
@@ -206,7 +210,7 @@ No strip of marks beside the agenda.
   the title, the length and the signs. An entry without slides says in the picture's place what it is, so every card
   has the same build.
 - **An entry opens as a page of its own** (`/library/:id`), not inside the list. It reads first: what it is about, the
-  slides at a size to look at, the worksheets, the notes for the facilitator on the ground's tint; beside them its
+  slides at a size to look at, the worksheets, the reading texts, the notes for the facilitator on the ground's tint; beside them its
   facts (length, category, colour, tags, material, files). An entry that says nothing about itself is its slides:
   they stand first then. Who changes the library gets a pencil per part, which turns it into its fields, and "Done"
   to read it again; the facts are fields at once. In the title's field Enter keeps what was typed and Escape leaves

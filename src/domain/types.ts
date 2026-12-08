@@ -129,6 +129,8 @@ export interface Item {
   slides: Slide[]
   /** Worksheets and handouts of this step, in order (docs/worksheets.md). */
   worksheets: Worksheet[]
+  /** Reading texts of this step, in order: flowing text for the participants (src/domain/readings.ts). */
+  readings: Reading[]
   categoryId: string | null
   /** Overrides the category's colour. */
   color: PaletteKey | null
@@ -160,6 +162,18 @@ export interface Worksheet {
   title: string
   paper: Paper
   pages: WorksheetPage[]
+  /** ISO time of the last change, set by whoever changes it. */
+  updatedAt: string
+}
+
+/**
+ * A reading text of a step: flowing text the participants read (an introduction to a method, background), in the
+ * Markdown of the notes (src/domain/markdown.ts). No pictures, no HTML; printed, it runs over as many pages as it needs.
+ */
+export interface Reading {
+  id: string
+  title: string
+  text: string
   /** ISO time of the last change, set by whoever changes it. */
   updatedAt: string
 }
@@ -269,7 +283,7 @@ export interface TrashedWorkshop {
 
 /** The content of an item without its place in a workshop (library entries, copies). */
 /** attachmentIds (and the keys of printRules) name the files of the place the content is in: a workshop's attachments, or the library entry's. */
-export type ItemContent = Pick<Item, 'kind' | 'title' | 'description' | 'duration' | 'goal' | 'method' | 'lead' | 'notes' | 'materials' | 'attachmentIds' | 'printRules' | 'slides' | 'worksheets' | 'categoryId' | 'color'>
+export type ItemContent = Pick<Item, 'kind' | 'title' | 'description' | 'duration' | 'goal' | 'method' | 'lead' | 'notes' | 'materials' | 'attachmentIds' | 'printRules' | 'slides' | 'worksheets' | 'readings' | 'categoryId' | 'color'>
 
 /** A file of a library entry; inserting the entry gives the workshop a copy of it. */
 export type LibraryAttachment = Omit<Attachment, 'workshopId'> & { entryId: string }

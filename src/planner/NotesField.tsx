@@ -73,7 +73,7 @@ export default function NotesField({
     else setLocal(stored.current)
   }
   const editor = (big: boolean) => (
-    <Editor
+    <MarkdownEditor
       value={local}
       big={big}
       tall={tall}
@@ -203,8 +203,11 @@ function caretOf(shown: HTMLElement, selection: Selection | null, source: string
   return sourceOffset(source, before.toString(), node.textContent ?? '', selection.anchorOffset)
 }
 
-/** The text area with its toolbar; grows with the text (the large one fills the dialog). */
-function Editor({ value, big, tall, label, caret, onChange, onFocus, onBlur }: { value: string; big: boolean; tall?: boolean; label: string; /** Set where the field opens to be typed in at once: the caret's place. */ caret?: { current: number | null }; onChange: (v: string) => void; onFocus: () => void; onBlur: () => void }) {
+/**
+ * The text area with its toolbar; grows with the text (the large one fills the dialog). The notes' field, and the
+ * field of every other text in the notes' Markdown (a reading text, readings/ReadingList.tsx).
+ */
+export function MarkdownEditor({ value, big, tall, height, label, caret, onChange, onFocus, onBlur }: { value: string; big: boolean; tall?: boolean; /** The large one's height where the dialog holds more than the field. */ height?: string; label: string; /** Set where the field opens to be typed in at once: the caret's place. */ caret?: { current: number | null }; onChange: (v: string) => void; onFocus?: () => void; onBlur?: () => void }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLTextAreaElement>(null)
 
@@ -278,7 +281,7 @@ function Editor({ value, big, tall, label, caret, onChange, onFocus, onBlur }: {
         onChange={(e) => onChange(e.target.value)}
         onFocus={onFocus}
         onBlur={onBlur}
-        className={cx('block w-full resize-y bg-transparent px-3 py-2 text-[14px] leading-relaxed outline-none', big ? 'h-[60vh] md:h-[72vh]' : 'min-h-[120px]')}
+        className={cx('block w-full resize-y bg-transparent px-3 py-2 text-[14px] leading-relaxed outline-none', big ? (height ?? 'h-[60vh] md:h-[72vh]') : 'min-h-[120px]')}
       />
     </div>
   )

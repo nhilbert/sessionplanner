@@ -169,6 +169,7 @@ Conventions:
 - **Placement** (`at`, `after`): where a new or moved entry goes among the entries of a day (or the members of a group). `at` is a 0-based index, `after` an item or group; without either, the end.
 - **Updates** change only the fields you pass; `null` clears a field.
 - **Slides** are addressed by where they live – a step (`workshop` + `item`) or a library entry (`entry`; for a group entry also the `item` inside it, by title or number) – and by id or number (1 = first).
+- **Reading texts** are addressed like slides: by where they live (a unit, or a library entry and for a group entry the `item` inside it) and by id, title or number (1 = first).
 - **Answers** carry computed times: every item in a day has `start` and `end`; a fixed start shows `gap` (free minutes before it) or `overlap` (the items before run into it); `late` marks an item that ends after the next fixed start or the target end. Days report `computedEnd`, `overTarget`, work and break minutes, the longest stretch without a break, and `warnings` in plain words. Empty fields are left out.
 - **Errors** (unknown id, invalid time, rule violation) come back as a tool result with `isError` and a message the agent can act on.
 - **Kind** is the MCP annotation clients use to decide whether to ask before a call: *read* never changes data, *write* only adds or changes reversibly, *destructive* may delete or overwrite something you wrote.
@@ -220,8 +221,8 @@ Conventions:
 
 | Tool | Kind | Parameters | What it does |
 |---|---|---|---|
-| `library_list` | read | – | Reusable items and groups shared by all workshops, compact (slides as a count), each with its tags. |
-| `library_get` | read | `entry` | One entry in full: its item, or the items of a group, with notes, material, category, colour and the slides (number, id, layout, title). |
+| `library_list` | read | – | Reusable items and groups shared by all workshops, compact (slides as a count, reading texts by title), each with its tags. |
+| `library_get` | read | `entry` | One entry in full: its item, or the items of a group, with notes, material, category, colour, the slides (number, id, layout, title) and the reading texts (number, id, title, length). |
 | `library_save` | write | `workshop`, `item` or `group`, `title` | Saves a copy to the library. |
 | `library_create` | write | `title`, the item fields (`kind`, `duration`, `description`, `goal`, `method`, `lead`, `notes`, `materials[]`, `category`, `color`, `slides[]`), `tags[]`, or `items[]` (each `title` + the same fields) | A new entry from scratch: a single item, or with `items` a group (`title` is its heading) with those items in order. |
 | `library_update` | destructive | `entry`, `title`, the item fields, `appendNotes`; `tags[]` (replaces them), `addTags[]`, `removeTags[]`; for a group entry `item` (the item inside, by title or number), `at`, `addItems[]`, `addAt`, `removeItems[]` | Changes an entry. An item entry: `title` and the fields change its item. A group entry: `title` alone renames the heading; with `item` the title and fields change that item and `at` moves it; `addItems` adds items (at `addAt`, default the end), `removeItems` takes items out. Items are named as the entry was before the call; `at` and `addAt` count in the list after `removeItems`. An item cannot be changed and removed in one call. Copies placed in workshops stay as they are. |
@@ -247,6 +248,20 @@ Slides live on a step of a workshop (`workshop` + `item`) or on a library entry 
 
 Markup is reduced to the slide format on write (`docs/slides.md`, section 2; `slide_format` serves the same rules and an example per layout to the agent): anything outside the allowlist is removed, a slide without a `section.slide` root gets one, markup after the root is dropped, and the answers show the slide as stored, so the agent sees what survived. Pictures are referenced as `asset:<hash>`; an agent cannot upload pictures, so it reuses hashes from the theme's pool (`theme_pool`, the kind the place takes) or that pool slides or other slides already show (`slide_get` lists them), or writes slides without pictures. Markers and notes have no slides.
 
+### Reading texts
+
+A reading text is a text the participants read: an introduction to a method, background, something to prepare with. It lives on a unit (kind block) of a workshop (`workshop` + `item`) or on a library entry (`entry`; for a group entry also `item`, the title or number of the unit inside it), next to the unit's slides and worksheets, and is copied with them (`library_save`, `library_insert`, `workshop_duplicate`). It is a title and a text in the Markdown of the notes: `#`, `##`, `###` headings, `-` and `1.` lists, `- [ ]` task lists, `>` quotes, tables, paragraphs, `**bold**`, `*italic*`, `` `code` `` and `[links](https://…)`. No pictures and no HTML: what is typed as markup is shown as typed. The facilitator's own notes stay in `notes`; what participants fill in is a worksheet.
+
+| Tool | Kind | Parameters | What it does |
+|---|---|---|---|
+| `reading_list` | read | target | The reading texts: number, id, title, when it last changed, length in characters and the first lines. |
+| `reading_get` | read | target, `reading` (id, title or number) | One reading text in full, with its Markdown as stored. |
+| `reading_add` | write | target, `title`, `text` | Adds a reading text at the end; answers with its id and the list. |
+| `reading_update` | destructive | target, `reading`, `title`, `text` \| `replace[]` (`find`, `with`) | A new title, a new text (replaces the whole text) or exact replacements in the stored text (every occurrence; a `find` that does not occur is an error). The id stays, the date changes. |
+| `reading_remove` | destructive | target, `reading` or `readings[]` | Removes one or several reading texts for good. |
+
+A unit carries at most 20 reading texts, a title has at most 200 characters, a text at most 100 000 (a longer one is refused with the advice to split it). `workshop_get` names a unit's reading texts by title, `library_list` those of an entry, and `library_get` lists them with number, id and length. A library entry that holds nothing but a reading text is made with `library_create` (a unit with a title) and `reading_add` with `entry`. Markers, breaks and notes carry no reading texts.
+
 ### Settings
 
 | Tool | Kind | Parameters | What it does |
@@ -265,9 +280,10 @@ The tools share their rules with the app (`src/domain/`):
 - Ordering by the same fractional positions as the app (`src/domain/order.ts`); a day's entries are renumbered when positions get too close.
 - The packing list takes the largest quantity per label from the placed items (`src/domain/packing.ts`); parked items pack nothing.
 - Library entries are copies both ways: saving copies the item, inserting copies the entry, and changing or deleting an entry leaves the placed copies alone. Entries written through the tools pass the same validation as the app's library editor.
+- Reading texts are stored as the Markdown given, with plain line ends (`src/domain/readings.ts`); a text needs a title and words, and only units carry them. Nothing in them is ever turned into markup: every place that shows one reads it with the notes' reader (`src/domain/markdown.ts`, `src/domain/markdownInline.ts`).
 - Slides are stored sanitised (`src/domain/slides.ts`), whether they arrive as markup, as a text replacement or as a pool copy; a workshop's theme must be one the server has (`settings_get` lists them: the built-in one, folders in `data/themes`, themes made in the app).
 
-The server also sends the agent short instructions on connect: read the workshop before changing it, draft from a brief with goal, method and lead, keep stretches without a break under 90 minutes, read `slide_format` before writing slides and a slide before editing it, prefer small reversible changes and report the computed end of the day.
+The server also sends the agent short instructions on connect: read the workshop before changing it, draft from a brief with goal, method and lead, keep stretches without a break under 90 minutes, read `slide_format` before writing slides and a slide before editing it, what a reading text is (a text for the participants in the notes' Markdown, while facilitation notes stay in `notes`) and to read one before changing it, prefer small reversible changes and report the computed end of the day.
 
 ## Security model
 

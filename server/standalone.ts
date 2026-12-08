@@ -9,6 +9,8 @@ import { filePaths, themeFolderFile } from './storage.ts'
 import { FOLDER_LOGOS, listThemes } from './themes.ts'
 import { cjkCodePoints, codePoints, DECK_DEFAULTS, type DeckLabels, deckOf, type DeckSlideRef } from '../src/domain/deck.ts'
 import { entryItems } from '../src/domain/copy.ts'
+import { type RichBlock, richBlocks } from '../src/domain/markdownInline.ts'
+import { hasText } from '../src/domain/readings.ts'
 import { hostSheetPage, hostSlide, pageSize, type PaperLook, paperAccentOf, paperClasses } from '../src/domain/host.ts'
 import { entriesIn, itemsIn, sortedDays } from '../src/domain/order.ts'
 import { deckPoolOf } from '../src/domain/pool.ts'
@@ -16,20 +18,21 @@ import { isLandscape, normalizeSheetHtml } from '../src/domain/sheets.ts'
 import { esc, slideTitle } from '../src/domain/slides.ts'
 import { type ThemeInfo, themeCss, titleOfTheme } from '../src/domain/theme.ts'
 import { formatTime, scheduleDay } from '../src/domain/time.ts'
-import type { ItemKind, LibraryEntry, Worksheet, WorkshopState } from '../src/domain/types.ts'
+import type { ItemKind, LibraryEntry, Reading, Worksheet, WorkshopState } from '../src/domain/types.ts'
 
 /**
- * A workshop's slides, worksheets and agenda, and a library entry's slides and worksheets, for another program to show
- * (docs/standalone.md): files of HTML that stand on their own, built on the server. Each file carries its stylesheet, the theme with its fonts and logos and
+ * A workshop's slides, worksheets, reading texts and agenda, and a library entry's slides, worksheets and reading
+ * texts, for another program to show (docs/standalone.md): files of HTML that stand on their own, built on the server,
+ * and a reading text as its blocks of text, for the program to set in its own page. Each file carries its stylesheet, the theme with its fonts and logos and
  * every picture as data, and no script at all, so a host may show it in a sandboxed frame under a policy that allows
  * none. A slide or page is laid out at its design size, as in the app, and scaled to the width it is given in steps
  * of a container query: no SVG frame (Safari places boxes in a foreignObject wrongly) and no `zoom` (it lays text
  * out again). Printed, every slide or page is a page of paper of its size.
  *
- * Only what the participants of a workshop see leaves here: slides, worksheets, the plan's titles, times and short
- * descriptions (what the public agenda shows by default). Never the facilitation notes, the lead, the method, the
+ * Only what the participants of a workshop see leaves here: slides, worksheets, reading texts, the plan's titles,
+ * times and short descriptions (what the public agenda shows by default). Never the facilitation notes, the lead, the method, the
  * material, the goals or the members: the worksheets' facts block, which names method and material, stays empty. Of a
- * library entry only its title, its tags, its slides and its worksheets.
+ * library entry only its title, its tags, its slides, its worksheets and its reading texts.
  */
 
 export interface StandaloneSources {
@@ -359,6 +362,50 @@ function placedSheets(state: WorkshopState): { sheet: Worksheet; itemId: string;
   return sortedDays(state.days).flatMap((day) => itemsIn(state, day.id).flatMap((item) => (item.worksheets ?? []).map((sheet) => ({ sheet, itemId: item.id, dayId: day.id }))))
 }
 
+// ---------- reading texts ----------
+
+/**
+ * A reading text for another program to set in its own page: the text as the app's own Markdown reader reads it
+ * (src/domain/markdown.ts, markdownInline.ts), every line as runs with their formatting. Plain data: no markup.
+ */
+export interface ReadingText {
+  id: string
+  title: string
+  updatedAt: string
+  /** Changes when the title or the text changes. */
+  version: string
+  blocks: RichBlock[]
+}
+
+const readingVersion = (reading: Reading) => hash(JSON.stringify([reading.title, reading.text]))
+const readingText = (reading: Reading): ReadingText => ({ id: reading.id, title: reading.title, updatedAt: reading.updatedAt, version: readingVersion(reading), blocks: richBlocks(reading.text) })
+
+/**
+ * The readings there are to show, of items in their order: those with a text, never a note item's (a note is the
+ * facilitator's), and where two share an id the first.
+ */
+function shownReadings<T extends { kind: ItemKind; readings?: Reading[] }>(items: T[]): { reading: Reading; item: T }[] {
+  const shown = new Map<string, { reading: Reading; item: T }>()
+  for (const item of items) {
+    if (item.kind === 'note') continue
+    for (const reading of item.readings ?? []) if (hasText(reading) && !shown.has(reading.id)) shown.set(reading.id, { reading, item })
+  }
+  return [...shown.values()]
+}
+
+/** The reading texts of the steps on the days, in agenda order (the parking lot's stay out), each with the day its step stands on. */
+function placedReadings(state: WorkshopState): { reading: Reading; itemId: string; dayId: string }[] {
+  const placed = sortedDays(state.days).flatMap((day) => itemsIn(state, day.id).map((item) => ({ kind: item.kind, readings: item.readings, itemId: item.id, dayId: day.id })))
+  return shownReadings(placed).map(({ reading, item }) => ({ reading, itemId: item.itemId, dayId: item.dayId }))
+}
+
+/** One reading text of a placed step of the workshop; null where there is none of that id, or it has no text. */
+export function readingOf(src: StandaloneSources, workshopId: string, readingId: string): ReadingText | null {
+  const state = src.repo.loadWorkshop(workshopId)
+  const found = state && placedReadings(state).find((r) => r.reading.id === readingId)
+  return found ? readingText(found.reading) : null
+}
+
 // ---------- outline and agenda ----------
 
 export interface AgendaRow {
@@ -439,6 +486,8 @@ export interface Outline {
   theme: string
   slides: OutlineSlide[]
   worksheets: { id: string; title: string; itemId: string; dayId: string; pages: number; paper: string; updatedAt: string; version: string }[]
+  /** The reading texts of the placed steps that have a text; `readingOf` gives one. */
+  readings: { id: string; title: string; itemId: string; dayId: string; updatedAt: string; version: string }[]
   agenda: AgendaDay[]
   /** Changes when the agenda changes. */
   agendaVersion: string
@@ -446,7 +495,7 @@ export interface Outline {
   themeVersion: string
 }
 
-/** What a workshop offers to show: its slides, worksheets and agenda, with a version each to tell a change by. */
+/** What a workshop offers to show: its slides, worksheets, reading texts and agenda, with a version each to tell a change by. */
 export function outlineOf(src: StandaloneSources, workshopId: string, lang: Lang = 'de'): Outline | null {
   const state = src.repo.loadWorkshop(workshopId)
   if (!state) return null
@@ -471,6 +520,7 @@ export function outlineOf(src: StandaloneSources, workshopId: string, lang: Lang
         version: hash(ref.html),
       })),
     worksheets: placedSheets(state).map(({ sheet, itemId, dayId }) => ({ id: sheet.id, title: sheet.title, itemId, dayId, pages: sheet.pages.length, paper: sheet.paper, updatedAt: sheet.updatedAt, version: sheetVersion(sheet) })),
+    readings: placedReadings(state).map(({ reading, itemId, dayId }) => ({ id: reading.id, title: reading.title, itemId, dayId, updatedAt: reading.updatedAt, version: readingVersion(reading) })),
     agenda,
     agendaVersion: hash(JSON.stringify(agenda)),
     themeVersion: hash(look.version),
@@ -488,6 +538,8 @@ export interface LibraryLine {
   slides: number
   /** How many of its worksheets have a page: the ones there is a file of. */
   worksheets: number
+  /** How many of its reading texts have a text. */
+  readings: number
   updatedAt: string
 }
 
@@ -501,16 +553,18 @@ export interface LibraryOutline {
   /** `key` is the slide's own id, `n` its place among the entry's slides, `item` the title of the item it belongs to. */
   slides: { key: string; n: number; title: string; item: string; version: string }[]
   worksheets: { id: string; title: string; item: string; pages: number; paper: string; updatedAt: string; version: string }[]
+  /** The reading texts that have a text, `item` the title of the item each belongs to; `libraryReadingOf` gives one. */
+  readings: { id: string; title: string; item: string; updatedAt: string; version: string }[]
   /** Changes when the theme (or the owner's logo) changes: every file looks different then. */
   themeVersion: string
 }
 
 /**
- * The slides and worksheets of an entry, its items in order, each with the title of its item. As in a workshop's deck,
- * a marker's and a note's slides stay out; a note item stays out altogether, its title being a facilitation note.
- * Where two slides or two sheets of an entry share an id, the first stands for it.
+ * The slides, worksheets and reading texts of an entry, its items in order, each with the title of its item. As in a
+ * workshop's deck, a marker's and a note's slides stay out; a note item stays out altogether, its title being a
+ * facilitation note. Where two slides, two sheets or two readings of an entry share an id, the first stands for it.
  */
-function entryParts(entry: LibraryEntry): { slides: { key: string; html: string; item: string }[]; sheets: { sheet: Worksheet; item: string }[] } {
+function entryParts(entry: LibraryEntry): { slides: { key: string; html: string; item: string }[]; sheets: { sheet: Worksheet; item: string }[]; readings: { reading: Reading; item: string }[] } {
   const slides = new Map<string, { key: string; html: string; item: string }>()
   const sheets = new Map<string, { sheet: Worksheet; item: string }>()
   for (const item of entryItems(entry)) {
@@ -518,19 +572,19 @@ function entryParts(entry: LibraryEntry): { slides: { key: string; html: string;
     if (item.kind !== 'marker') for (const s of item.slides ?? []) if (!slides.has(s.id)) slides.set(s.id, { key: s.id, html: s.html, item: item.title })
     for (const sheet of item.worksheets ?? []) if (!sheets.has(sheet.id)) sheets.set(sheet.id, { sheet, item: item.title })
   }
-  return { slides: [...slides.values()], sheets: [...sheets.values()] }
+  return { slides: [...slides.values()], sheets: [...sheets.values()], readings: shownReadings(entryItems(entry)).map(({ reading, item }) => ({ reading, item: item.title })) }
 }
 
-/** The library entries in use that have a slide or a worksheet with a page, in the library's order. */
+/** The library entries in use that have a slide, a worksheet with a page or a reading text with a text, in the library's order. */
 export function libraryList(src: StandaloneSources): LibraryLine[] {
   return src.repo.listLibrary().flatMap((entry): LibraryLine[] => {
     const parts = entryParts(entry)
     const worksheets = parts.sheets.filter((s) => s.sheet.pages.length).length
-    return parts.slides.length || worksheets ? [{ id: entry.id, title: entry.title, tags: entry.tags, slides: parts.slides.length, worksheets, updatedAt: entry.updatedAt }] : []
+    return parts.slides.length || worksheets || parts.readings.length ? [{ id: entry.id, title: entry.title, tags: entry.tags, slides: parts.slides.length, worksheets, readings: parts.readings.length, updatedAt: entry.updatedAt }] : []
   })
 }
 
-/** What a library entry offers to show: its slides and worksheets, with a version each to tell a change by. */
+/** What a library entry offers to show: its slides, worksheets and reading texts, with a version each to tell a change by. */
 export function libraryOutlineOf(src: StandaloneSources, entryId: string): LibraryOutline | null {
   const entry = src.repo.getLibraryEntry(entryId)
   if (!entry) return null
@@ -544,6 +598,7 @@ export function libraryOutlineOf(src: StandaloneSources, entryId: string): Libra
     updatedAt: entry.updatedAt,
     slides: parts.slides.map((s, i) => ({ key: s.key, n: i + 1, title: slideTitle(s.html) || s.item, item: s.item, version: hash(s.html) })),
     worksheets: parts.sheets.map(({ sheet, item }) => ({ id: sheet.id, title: sheet.title, item, pages: sheet.pages.length, paper: sheet.paper, updatedAt: sheet.updatedAt, version: sheetVersion(sheet) })),
+    readings: parts.readings.map(({ reading, item }) => ({ id: reading.id, title: reading.title, item, updatedAt: reading.updatedAt, version: readingVersion(reading) })),
     themeVersion: hash(look.version),
   }
 }
@@ -568,4 +623,11 @@ export function librarySheetFile(src: StandaloneSources, entryId: string, worksh
   const found = entry && entryParts(entry).sheets.find((s) => s.sheet.id === worksheetId)
   if (!found || !found.sheet.pages.length) return null
   return pagesFile(src, themeOf(src, ''), found.sheet, lang)
+}
+
+/** One reading text of a library entry, as `readingOf` gives one of a workshop's. */
+export function libraryReadingOf(src: StandaloneSources, entryId: string, readingId: string): ReadingText | null {
+  const entry = src.repo.getLibraryEntry(entryId)
+  const found = entry && entryParts(entry).readings.find((r) => r.reading.id === readingId)
+  return found ? readingText(found.reading) : null
 }

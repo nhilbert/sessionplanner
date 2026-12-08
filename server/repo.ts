@@ -4,6 +4,7 @@ import { type PoolAsset, type PoolKind, type Theme, type ThemeFile, type ThemeLo
 import { newId, type Op, picturesIn } from '../src/domain/ops.ts'
 import { entryItems } from '../src/domain/copy.ts'
 import { copyPrinted, printKeys, rulesOfLinked } from '../src/domain/printing.ts'
+import { newReadings } from '../src/domain/readings.ts'
 import { changeTags, normalizeTags } from '../src/domain/tags.ts'
 import { itemsIn } from '../src/domain/order.ts'
 import { clockIn, scheduleDay } from '../src/domain/time.ts'
@@ -59,6 +60,7 @@ const ITEM_COLS: Columns = {
   groups: ['groups', 'num'],
   slides: ['slides', 'json'],
   worksheets: ['worksheets', 'json'],
+  readings: ['readings', 'json'],
   categoryId: ['category_id', 'text'],
   color: ['color', 'text'],
 }
@@ -129,6 +131,7 @@ const toItem = (r: Row): Item => ({
   groups: (r.groups as number | null) ?? 1,
   slides: JSON.parse((r.slides as string | null) ?? '[]'),
   worksheets: JSON.parse((r.worksheets as string | null) ?? '[]'),
+  readings: JSON.parse((r.readings as string | null) ?? '[]'),
   categoryId: (r.category_id as string | null) ?? null,
   color: (r.color as Item['color']) ?? null,
 })
@@ -175,10 +178,10 @@ const toLibraryEntry = (r: Row, attachments: LibraryAttachment[]): LibraryEntry 
     updatedAt: r.updated_at as string,
   }) as unknown as LibraryEntry
 
-/** Entries saved before slides, files and print rules existed get empty ones. */
+/** Entries saved before slides, files, print rules, worksheets and reading texts existed get empty ones. */
 function entryDefaults(data: { items?: Record<string, unknown>[] } & Record<string, unknown>) {
-  if (Array.isArray(data.items)) return { ...data, items: data.items.map((i) => ({ slides: [], worksheets: [], attachmentIds: [], printRules: {}, ...i })) }
-  return { slides: [], worksheets: [], attachmentIds: [], printRules: {}, ...data }
+  if (Array.isArray(data.items)) return { ...data, items: data.items.map((i) => ({ slides: [], worksheets: [], readings: [], attachmentIds: [], printRules: {}, ...i })) }
+  return { slides: [], worksheets: [], readings: [], attachmentIds: [], printRules: {}, ...data }
 }
 
 const toMember = (r: Row): Member => ({
@@ -544,6 +547,7 @@ export class Repo {
           groupId: i.groupId ? (groupIds.get(i.groupId) ?? null) : null,
           materials: i.materials.map((m) => ({ ...m, id: newId() })),
           slides: i.slides.map((s) => ({ ...s, id: newId() })),
+          readings: newReadings(i.readings, newId),
           attachmentIds: i.attachmentIds.filter((x) => files[x]).map((x) => files[x]),
           ...copyPrinted(i, (x) => files[x], newId),
         })

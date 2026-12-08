@@ -7,6 +7,7 @@ import PrintPage from './pages/PrintPage'
 import SettingsPage from './pages/SettingsPage'
 import LibraryPage from './pages/LibraryPage'
 import LibraryEntryPage from './pages/LibraryEntryPage'
+import LibraryReadingPrintPage from './pages/LibraryReadingPrintPage'
 import DecksPage from './pages/DecksPage'
 import PresentPage from './pages/PresentPage'
 import PresenterPage from './pages/PresenterPage'
@@ -75,6 +76,8 @@ const routes = ({ routes: extra = [], navigation }: Extensions): RouteObject[] =
     ],
   },
   { path: '/w/:id/print/:variant', element: <PrintPage /> },
+  // One reading text of a library entry on paper; who may not read the library is told by the server that there is none.
+  { path: '/library/:id/print/reading', element: <LibraryReadingPrintPage /> },
   { path: '/w/:id/present', element: <PresentPage /> },
   { path: '/w/:id/presenter', element: <PresenterPage /> },
   { path: '*', element: <Navigate to="/" replace /> },

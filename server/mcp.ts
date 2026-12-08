@@ -9,6 +9,7 @@ import type { OAuthServer } from './oauth.ts'
 import { bearerToken, sameToken } from './guard.ts'
 import { PALETTE } from '../src/domain/types.ts'
 import { MAX_SLIDES } from '../src/domain/slides.ts'
+import { MAX_READING_TEXT, MAX_READING_TITLE, MAX_READINGS } from '../src/domain/readings.ts'
 import { SLIDE_LAYOUTS } from '../src/domain/slideFormat.ts'
 
 /**
@@ -27,6 +28,7 @@ const INSTRUCTIONS = `Session Planner holds workshop agendas: a workshop has day
 - Library entries carry tags (library_list shows them; set them with library_create and library_update), and a deleted entry waits 30 days in the trash.
 - The library holds reusable items and groups shared by all workshops, as copies both ways: library_insert copies an entry with its files into an agenda, and changing or deleting an entry leaves the placed copies alone. Read library_get before library_update.
 - Worksheets: a unit (or a library entry) carries printed sheets, each with pages in the worksheet format (blocks in the slides' HTML subset). Call worksheet_format before writing pages; the app adds logo, footer and date. Nothing flows to a next page: write what fits, split into pages yourself. Pictures on a sheet are asset references the unit already shows or ones of the theme's pool (theme_pool with kind illustration: paper shows a picture whole).
+- Reading texts: a unit of a workshop (or a library entry) carries texts for the participants to read (an introduction to a method, background), each a title and flowing text in the Markdown of the notes (headings, lists, quotes, tables, bold, italic, links; no pictures, no HTML). reading_list shows them, reading_add writes one; read a text with reading_get before reading_update. A text kept for reuse belongs to a library entry: library_create makes the entry (a title is enough), reading_add with entry puts the text on it; library_list and library_get name an entry's reading texts by title. Facilitation notes stay in notes: a reading text holds only what participants may read. What participants fill in is a worksheet. Write for a reader: whole sentences, headings that say what follows.
 - Printing: print_rule says how many copies of a step's PDF or worksheet the workshop needs (per person uses the workshop's participants, set with workshop_update; per group the step's groups). A worksheet you add is printed once until you say otherwise: set per person or per group where the room needs it.
 - Slides: a step (or a library entry) carries slides as markup in a small HTML subset, one layout per slide; the app generates the title, agenda and break slides itself (deck_outline). Call slide_format before writing or changing markup, read a slide with slide_get before editing it, and reuse translated slides from the pool (pool_search) where they fit. Pictures cannot be uploaded: use only asset references that pool slides or other slides already show, or the theme's pool (theme_pool, narrowed by kind and query: photos for places that crop the picture, illustrations for places that show it whole, icons for cards; never one kind in the place of another).
 - Prefer small, reversible changes and say what you changed. Workshops cannot be deleted through these tools; archive instead.`
@@ -113,7 +115,7 @@ export function createMcpServer(repo: Repo, { product, ...options }: OpsOptions 
   )
   tool(
     'workshop_get',
-    'Everything about one workshop: details, every day with computed times (start/end per item, gaps, overlaps, items that do not fit, totals, warnings), groups, parking lot, packing list, files.',
+    'Everything about one workshop: details, every day with computed times (start/end per item, gaps, overlaps, items that do not fit, totals, warnings), groups, parking lot, packing list, files; per item its worksheets and reading texts by title.',
     { workshop: workshopRef },
     (a) => ops.workshopGet(a.workshop as string),
     'read',
@@ -226,7 +228,7 @@ export function createMcpServer(repo: Repo, { product, ...options }: OpsOptions 
   )
 
   // ---------- library ----------
-  tool('library_list', 'Reusable items and groups shared by all workshops, each with its tags.', {}, () => ops.libraryList(), 'read')
+  tool('library_list', 'Reusable items and groups shared by all workshops, each with its tags and the titles of its reading texts.', {}, () => ops.libraryList(), 'read')
   tool(
     'library_save',
     'Save an item, or a group with its items, of a workshop to the library (a copy with copies of its files; later edits do not affect the workshop).',
@@ -241,14 +243,14 @@ export function createMcpServer(repo: Repo, { product, ...options }: OpsOptions 
   )
   tool(
     'library_get',
-    'One library entry in full: its item, or the items of a group, with notes, material, category, colour and the slides (number, id, layout, title). Read it before changing an entry.',
+    'One library entry in full: its item, or the items of a group, with notes, material, category, colour, the slides (number, id, layout, title) and the reading texts (number, id, title, length). Read it before changing an entry.',
     { entry: entryRef },
     (a) => ops.libraryGet(a.entry as string),
     'read',
   )
   tool(
     'library_create',
-    'Add a library entry from scratch: a single item with the given fields, or with items a group entry (title is its heading) with those items in order. Entries are shared by all workshops; library_insert places copies.',
+    'Add a library entry from scratch: a single item with the given fields, or with items a group entry (title is its heading) with those items in order. Entries are shared by all workshops; library_insert places copies. Slides, worksheets and reading texts are added to the entry afterwards (slide_add, worksheet_add, reading_add).',
     { title: z.string().min(1).describe('Title of the item, or heading of the group'), ...contentFields, tags: entryTags.optional().describe('Tags of the entry, to filter the library by'), items: z.array(libraryItem).min(1).max(100).optional().describe('Makes it a group entry with these items; the fields then go per item') },
     (a) => ops.libraryCreate(a as never),
   )
@@ -274,7 +276,7 @@ export function createMcpServer(repo: Repo, { product, ...options }: OpsOptions 
   tool('library_delete', 'Delete a library entry: it goes into the trash, where the owner can restore it in the app for 30 days, then it is deleted for good. Copies placed in workshops stay.', { entry: entryRef }, (a) => ops.libraryDelete(a.entry as string), 'destructive')
 
   // ---------- slides (docs/slides.md) ----------
-  // Slides live on a step of a workshop (workshop + item) or on a library entry (entry; for a group entry also item).
+  // Slides, worksheets and reading texts live on a step of a workshop (workshop + item) or on a library entry (entry; for a group entry also item).
   const target = {
     workshop: workshopRef.optional().describe('With item: the step of this workshop'),
     item: itemRef.optional().describe('The step of the workshop; for a library group entry the item inside it (title or number)'),
@@ -376,6 +378,38 @@ export function createMcpServer(repo: Repo, { product, ...options }: OpsOptions 
     'destructive',
   )
   tool('worksheet_remove', 'Remove one worksheet (sheet) or several (sheets) of a unit or library entry.', { ...target, sheet: sheetRef.optional(), sheets: z.array(sheetRef).max(10).optional() }, (a) => ops.worksheetRemove(a as never), 'destructive')
+  // ---------- reading texts (src/domain/readings.ts) ----------
+  // Every tool says what a reading text is: an agent may meet one of them without the others.
+  const READING = 'A reading text is text for the participants to read (an introduction to a method, background): a title and flowing text in the Markdown of the notes (headings, lists, quotes, tables, bold, italic, links; no pictures, no HTML). Facilitation notes stay in notes.'
+  const readingRef = z.union([z.string(), z.number().int().min(1)]).describe('Reading text id, title or number (1 = first)')
+  // The limits are checked by Ops, whose answer says what to do about a text that is too long.
+  const readingTitle = z.string().min(1).describe(`The title participants see above the text; at most ${MAX_READING_TITLE} characters`)
+  const readingText = z
+    .string()
+    .min(1)
+    .describe(`The text for the participants, in the Markdown of the notes: # ## ### headings, - and 1. lists, > quotes, tables (| a | b | over |---|---|), paragraphs (a blank line between them), **bold**, *italic*, \`code\`, [links](https://…). No pictures, no HTML. At most ${MAX_READING_TEXT} characters.`)
+  tool('reading_list', `The reading texts of a unit of a workshop or of a library entry: number, id, title, length in characters and the first lines of each; reading_get gives one in full. ${READING}`, { ...target }, (a) => ops.readingList(a as never), 'read')
+  tool('reading_get', `One reading text of a unit or library entry in full: its title and its Markdown text as stored. Read it before changing it. ${READING}`, { ...target, reading: readingRef }, (a) => ops.readingGet(a as never), 'read')
+  tool(
+    'reading_add',
+    `Add a reading text to a unit (kind block) of a workshop or to a library entry (for a group entry: to the item inside it); at most ${MAX_READINGS} per unit. Answers with the new text's id and the list. ${READING} What participants fill in is a worksheet, not a reading text.`,
+    { ...target, title: readingTitle, text: readingText },
+    (a) => ops.readingAdd(a as never),
+  )
+  tool(
+    'reading_update',
+    `Change one reading text of a unit or library entry: title, text (replaces the whole text) or replace (swaps exact pieces of the stored text, every occurrence). Only what is given changes. Read the text with reading_get first. Answers with the list and the text as stored. ${READING}`,
+    {
+      ...target,
+      reading: readingRef,
+      title: readingTitle.optional(),
+      text: readingText.optional(),
+      replace: z.array(z.object({ find: z.string().min(1), with: z.string() })).max(50).optional().describe('Exact text replacements in the stored text, applied in order, instead of text'),
+    },
+    (a) => ops.readingUpdate(a as never),
+    'destructive',
+  )
+  tool('reading_remove', `Remove one reading text (reading) or several (readings) of a unit or library entry, for good. ${READING}`, { ...target, reading: readingRef.optional(), readings: z.array(readingRef).max(MAX_READINGS).optional() }, (a) => ops.readingRemove(a as never), 'destructive')
   tool(
     'pool_search',
     'The slide pool (translated decks): the decks, and the slides whose deck, caption or text contain every word of query; deck (title or id) and layout narrow it. Returns ids for slide_get, slide_add and slide_set.',

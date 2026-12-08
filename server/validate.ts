@@ -5,6 +5,7 @@ import { normalizeTags } from '../src/domain/tags.ts'
 import { extensionOf } from '../src/domain/attachments.ts'
 import { normalizeSlideHtml, slideLayout } from '../src/domain/slides.ts'
 import { MAX_SHEET_PAGES, MAX_WORKSHEETS, normalizeSheetHtml } from '../src/domain/sheets.ts'
+import { MAX_READING_TEXT, MAX_READING_TITLE, MAX_READINGS } from '../src/domain/readings.ts'
 import { TITLE_VARIANTS } from '../src/domain/titleVariants.ts'
 import { DERIVED_COLOR_KEYS, FAMILY_KEYS, PAPER_LOGOS, FONT_KEYS, POOL_KINDS, type PoolKind, THEME_COLOR_KEYS, THEME_FILE_PATH, THEME_ID, type ThemeTokens, withDefaults } from '../src/domain/theme.ts'
 
@@ -29,6 +30,9 @@ const slides = z.array(slide).max(60)
 const sheetPage = z.strictObject({ id, html: text(200_000).transform(normalizeSheetHtml) })
 const worksheet = z.strictObject({ id, title: text(200), paper: z.enum(PAPERS), pages: z.array(sheetPage).min(1).max(MAX_SHEET_PAGES), updatedAt: z.iso.datetime() })
 const worksheets = z.array(worksheet).max(MAX_WORKSHEETS)
+// A reading text is Markdown as typed (src/domain/readings.ts): text, never markup, so there is nothing to sanitise.
+const reading = z.strictObject({ id, title: text(MAX_READING_TITLE), text: text(MAX_READING_TEXT), updatedAt: z.iso.datetime() })
+const readings = z.array(reading).max(MAX_READINGS)
 // A theme is a folder under data/themes; '' = the default.
 const theme = text(60).regex(/^[a-z0-9-]*$/)
 const color = z.enum(PALETTE)
@@ -82,6 +86,7 @@ const itemContent = z.strictObject({
   printRules: printRules.default({}),
   slides: slides.default([]),
   worksheets: worksheets.default([]),
+  readings: readings.default([]),
   categoryId: id.nullable(),
   color: color.nullable(),
 })
@@ -105,6 +110,7 @@ const itemFields = z.strictObject({
   groups: groupCount,
   slides,
   worksheets,
+  readings,
   categoryId: id.nullable(),
   color: color.nullable(),
 })
@@ -116,7 +122,7 @@ const op = z.union([
   z.strictObject({ op: z.literal('set'), entity: z.literal('item'), id, fields: itemFields.partial() }),
   z.strictObject({ op: z.literal('create'), entity: z.literal('day'), record: dayFields.extend({ id, workshopId: id }) }),
   z.strictObject({ op: z.literal('create'), entity: z.literal('group'), record: groupFields.extend({ id, workshopId: id }) }),
-  z.strictObject({ op: z.literal('create'), entity: z.literal('item'), record: itemFields.extend({ id, workshopId: id, slides: slides.default([]), worksheets: worksheets.default([]), printRules: printRules.default({}), groups: groupCount.default(1) }) }),
+  z.strictObject({ op: z.literal('create'), entity: z.literal('item'), record: itemFields.extend({ id, workshopId: id, slides: slides.default([]), worksheets: worksheets.default([]), readings: readings.default([]), printRules: printRules.default({}), groups: groupCount.default(1) }) }),
   z.strictObject({ op: z.literal('delete'), entity: z.enum(['day', 'group', 'item']), id }),
 ])
 

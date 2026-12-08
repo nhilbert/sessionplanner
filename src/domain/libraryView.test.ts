@@ -7,7 +7,7 @@ const categories: Category[] = [
   { id: 'exercise', name: '', color: 'sage' },
 ]
 
-const content = (fields: Partial<ItemContent> = {}): ItemContent => ({ kind: 'block', title: '', description: '', duration: 30, goal: '', method: '', lead: '', notes: '', materials: [], attachmentIds: [], printRules: {}, slides: [], worksheets: [], categoryId: null, color: null, ...fields })
+const content = (fields: Partial<ItemContent> = {}): ItemContent => ({ kind: 'block', title: '', description: '', duration: 30, goal: '', method: '', lead: '', notes: '', materials: [], attachmentIds: [], printRules: {}, slides: [], worksheets: [], readings: [], categoryId: null, color: null, ...fields })
 const slide = (id: string): Slide => ({ id, html: '<section class="slide"></section>' })
 const sheet = (id: string) => ({ id, title: id, pages: [] }) as unknown as Worksheet
 const file = (id: string) => ({ id, entryId: 'e', name: `${id}.pdf`, size: 1 }) as unknown as LibraryAttachment
@@ -45,9 +45,9 @@ describe('the sections of the library', () => {
   })
 
   it('counts what an entry holds over all its items, and its minutes without markers', () => {
-    expect(holdsOf(iceberg)).toEqual({ slides: 2, sheets: 1, files: 0 })
-    expect(holdsOf(listening)).toEqual({ slides: 0, sheets: 1, files: 1 })
-    expect(holdsOf(start)).toEqual({ slides: 1, sheets: 0, files: 0 })
+    expect(holdsOf(iceberg)).toEqual({ slides: 2, sheets: 1, readings: 0, files: 0 })
+    expect(holdsOf(listening)).toEqual({ slides: 0, sheets: 1, readings: 0, files: 1 })
+    expect(holdsOf(start)).toEqual({ slides: 1, sheets: 0, readings: 0, files: 0 })
     expect(minutesOf(start)).toBe(25)
   })
 })
@@ -83,7 +83,7 @@ describe('the filters of the library', () => {
 
   it('counts beside a kind of content what is left of the result with it', () => {
     const counts = facetCounts(all, { ...NO_FILTER, sections: ['input'] }, categories)
-    expect(counts.holds).toEqual({ slides: 2, sheets: 1, files: 0 })
+    expect(counts.holds).toEqual({ slides: 2, sheets: 1, readings: 0, files: 0 })
   })
 })
 
