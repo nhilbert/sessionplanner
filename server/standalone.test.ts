@@ -5,10 +5,10 @@ import path from 'node:path'
 import { openDb } from './db.ts'
 import { Repo } from './repo.ts'
 import { filePaths } from './storage.ts'
-import { agendaOf, deckFile, outlineOf, sheetFile, STANDALONE_CSP } from './standalone.ts'
+import { agendaOf, deckFile, libraryDeckFile, libraryList, libraryOutlineOf, librarySheetFile, outlineOf, sheetFile, STANDALONE_CSP } from './standalone.ts'
 import { hostSlide } from '../src/domain/host.ts'
 import { DEFAULT_TOKENS } from '../src/domain/theme.ts'
-import type { Item, Worksheet } from '../src/domain/types.ts'
+import type { Item, ItemContent, Worksheet } from '../src/domain/types.ts'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -215,5 +215,211 @@ describe('the agenda and the outline', () => {
     expect(v(after, 'i1:s1')).not.toBe(v(before, 'i1:s1'))
     expect(v(after, 'i1:s2')).toBe(v(before, 'i1:s2'))
     expect(after.worksheets[0].version).toBe(before.worksheets[0].version)
+  })
+})
+
+// What a library entry holds beside its slides and worksheets: none of it may be in an answer.
+const ENTRY_SECRET = [...SECRET, GOAL, 'GEHEIM-BESCHREIBUNG', 'GEHEIM-ANHANG', 'GEHEIM-KATEGORIE', 'GEHEIM-HINWEIS']
+const slide = (id: string, title: string) => ({ id, html: `<section class="slide statement"><h1>${title}</h1></section>` })
+
+function content(over: Partial<ItemContent> = {}): ItemContent {
+  return { kind: 'block', title: 'Baustein', description: 'GEHEIM-BESCHREIBUNG', duration: 30, goal: GOAL, method: 'GEHEIM-METHODE', lead: 'GEHEIM-LEITUNG', notes: 'GEHEIM-NOTIZ', materials: [{ id: 'm1', label: 'GEHEIM-MATERIAL', qty: 1 }], attachmentIds: [], printRules: {}, slides: [], worksheets: [], categoryId: 'GEHEIM-KATEGORIE', color: 'plum', ...over }
+}
+
+function library() {
+  const base = setup()
+  const { repo } = base
+  const feedback = content({
+    title: 'Feedback geben',
+    attachmentIds: ['f1'],
+    printRules: { f1: { mode: 'count', count: 3, paper: 'A4', duplex: false } },
+    // the second slide has no words of its own
+    slides: [slide('s1', 'Regeln'), { id: 's2', html: `<section class="slide figure"><figure class="main"><img src="asset:${PIC}" alt=""></figure></section>` }],
+    worksheets: [sheet({ id: 'lw1' }), sheet({ id: 'lw-leer', title: 'Noch leer', pages: [] })],
+  })
+  const item = repo.saveLibraryEntry(null, { kind: 'item', title: 'Feedback geben', tags: ['Feedback', 'Kurz'], data: feedback }, [{ id: 'f1', name: 'GEHEIM-ANHANG.pdf', mime: 'application/pdf', size: 10 }])!.id
+  const items = [
+    content({ title: 'Ankommen', slides: [slide('g1', 'Hallo'), slide('g2', 'Runde')] }),
+    // a cue for the facilitators: nothing of it is shown, as in a workshop
+    content({ kind: 'note', title: 'GEHEIM-HINWEIS', duration: 0, slides: [slide('gn', 'GEHEIM-HINWEIS')], worksheets: [sheet({ id: 'gw-note', title: 'GEHEIM-HINWEIS' })] }),
+    // a marker's slides are in no deck
+    content({ kind: 'marker', title: 'Mittag', duration: 0, slides: [slide('gm', 'Am Marker')] }),
+    // a slide under an id the entry has already: the first one stands
+    content({ title: 'Abschluss', slides: [slide('g1', 'Doppelt'), slide('g3', 'Tschüss')], worksheets: [sheet({ id: 'gw1', title: 'Abschlussblatt' })] }),
+  ]
+  const group = repo.saveLibraryEntry(null, { kind: 'group', title: 'Einstieg und Abschluss', data: { items } })!.id
+  const bare = repo.saveLibraryEntry(null, { kind: 'item', title: 'Nur Text', data: content({ title: 'Nur Text' }) })!.id
+  const gone = repo.saveLibraryEntry(null, { kind: 'item', title: 'Im Papierkorb', data: content({ title: 'Im Papierkorb', slides: [slide('t1', 'Weg')], worksheets: [sheet({ id: 'tw1' })] }) })!.id
+  repo.trashLibraryEntry(gone)
+  return { ...base, item, group, bare, gone, feedback, items }
+}
+
+const sectionsOf = (html: string) => [...html.slice(html.indexOf('<body>')).matchAll(/<section class="slide[\s\S]*?<\/section>/g)].map((m) => m[0])
+
+describe('the library', () => {
+  it('lists the entries in use that have a slide or a worksheet with a page, in the library order', () => {
+    const { src, repo, item, group } = library()
+    expect(repo.listLibrary().map((e) => e.title)).toEqual(['Einstieg und Abschluss', 'Feedback geben', 'Nur Text'])
+    expect(libraryList(src)).toEqual([
+      { id: group, title: 'Einstieg und Abschluss', tags: [], slides: 3, worksheets: 1, updatedAt: repo.getLibraryEntry(group)!.updatedAt },
+      // the sheet without a page is not counted
+      { id: item, title: 'Feedback geben', tags: ['Feedback', 'Kurz'], slides: 2, worksheets: 1, updatedAt: repo.getLibraryEntry(item)!.updatedAt },
+    ])
+  })
+
+  it('gives the outline of an entry: its slides by their own ids, its worksheets, the theme of the settings', () => {
+    const { src, repo, item, bare } = library()
+    const o = libraryOutlineOf(src, item)!
+    expect(Object.keys(o)).toEqual(['id', 'title', 'tags', 'theme', 'updatedAt', 'slides', 'worksheets', 'themeVersion'])
+    expect(o).toMatchObject({ id: item, title: 'Feedback geben', tags: ['Feedback', 'Kurz'], theme: 'default', updatedAt: repo.getLibraryEntry(item)!.updatedAt })
+    // a slide without words of its own is called by its item
+    expect(o.slides.map((s) => [s.key, s.n, s.title, s.item])).toEqual([
+      ['s1', 1, 'Regeln', 'Feedback geben'],
+      ['s2', 2, 'Feedback geben', 'Feedback geben'],
+    ])
+    expect(Object.keys(o.slides[0])).toEqual(['key', 'n', 'title', 'item', 'version'])
+    expect(o.worksheets.map((w) => [w.id, w.title, w.item, w.pages, w.paper, w.updatedAt])).toEqual([
+      ['lw1', 'Reflexion', 'Feedback geben', 2, 'A4', '2026-11-18T09:00:00.000Z'],
+      ['lw-leer', 'Noch leer', 'Feedback geben', 0, 'A4', '2026-11-18T09:00:00.000Z'],
+    ])
+    expect(Object.keys(o.worksheets[0])).toEqual(['id', 'title', 'item', 'pages', 'paper', 'updatedAt', 'version'])
+    // an entry with nothing to show is in no list, and has an outline that says so
+    expect(libraryOutlineOf(src, bare)).toMatchObject({ title: 'Nur Text', slides: [], worksheets: [] })
+  })
+
+  it('tells the items of a group entry apart, leaves out notes and a marker\'s slides, and takes the first of two slides under one id', () => {
+    const { src, group } = library()
+    const o = libraryOutlineOf(src, group)!
+    expect(o.slides.map((s) => [s.key, s.n, s.title, s.item])).toEqual([
+      ['g1', 1, 'Hallo', 'Ankommen'],
+      ['g2', 2, 'Runde', 'Ankommen'],
+      ['g3', 3, 'Tschüss', 'Abschluss'],
+    ])
+    expect(o.worksheets.map((w) => [w.id, w.item])).toEqual([['gw1', 'Abschluss']])
+    expect(libraryDeckFile(src, group, ['gn'])).toBeNull()
+    expect(libraryDeckFile(src, group, ['gm'])).toBeNull()
+    expect(librarySheetFile(src, group, 'gw-note')).toBeNull()
+  })
+
+  it('makes a file of the chosen slides in the entry order, with the entry title and their place in the footer, and no generated slide', () => {
+    const { src, group, items } = library()
+    const file = libraryDeckFile(src, group, ['g3', 'g1', 'nichts-da'])!
+    expect(file.slides).toBe(2)
+    const sections = sectionsOf(file.html)
+    expect(sections).toHaveLength(2)
+    expect(sections[0]).toBe(hostSlide(items[0].slides[0].html, () => '', { label: 'Einstieg und Abschluss', n: 1 }))
+    expect(sections[1]).toContain('<span>Einstieg und Abschluss</span><span>3</span>')
+    expect(file.html).toContain('aria-label="Folie 1 von 3"')
+    expect(file.html).toContain('aria-label="Folie 3 von 3"')
+    expect(file.html).toContain('<title>Einstieg und Abschluss – Folien</title>')
+    // all of them: the three slides and nothing beside them (no title, agenda or break slide)
+    const all = libraryDeckFile(src, group, libraryOutlineOf(src, group)!.slides.map((s) => s.key))!
+    expect(sectionsOf(all.html)).toHaveLength(3)
+    expect(all.html).not.toContain('Doppelt')
+    expect(libraryDeckFile(src, group, ['g1'], 'en')!.html).toContain('aria-label="Slide 1 of 3"')
+  })
+
+  it('makes a file of a worksheet of any item of the entry, the facts block empty', () => {
+    const { src, item, group } = library()
+    const file = librarySheetFile(src, item, 'lw1')!
+    expect(file.pages).toBe(2)
+    expect(file.html).toContain('<span class="date">Stand 18.11.2026</span><span class="page">1/2</span>')
+    expect(file.html).toContain('<p class="block facts"></p>')
+    expect(file.html).toContain(`data:image/png;base64,${PNG.toString('base64')}`)
+    expect(librarySheetFile(src, group, 'gw1')!.html).toContain('<title>Abschlussblatt</title>')
+    // as a workshop's: the same sheet gives the same file
+    const { src: other, id } = setup()
+    expect(librarySheetFile(src, item, 'lw1')!.html).toBe(sheetFile(other, id, 'w1')!.html)
+  })
+
+  it('is nothing for an unknown entry, a choice without a slide of it, a sheet without pages or of another entry', () => {
+    const { src, item, group } = library()
+    expect(libraryOutlineOf(src, 'nope')).toBeNull()
+    expect(libraryDeckFile(src, 'nope', ['s1'])).toBeNull()
+    expect(librarySheetFile(src, 'nope', 'lw1')).toBeNull()
+    expect(libraryDeckFile(src, item, ['g1'])).toBeNull()
+    expect(libraryDeckFile(src, item, [])).toBeNull()
+    expect(librarySheetFile(src, item, 'lw-leer')).toBeNull()
+    expect(librarySheetFile(src, item, 'gw1')).toBeNull()
+    expect(librarySheetFile(src, group, 'lw1')).toBeNull()
+  })
+
+  it('does not find an entry in the trash', () => {
+    const { src, repo, item, gone } = library()
+    expect(libraryList(src).map((l) => l.id)).not.toContain(gone)
+    expect(libraryOutlineOf(src, gone)).toBeNull()
+    expect(libraryDeckFile(src, gone, ['t1'])).toBeNull()
+    expect(librarySheetFile(src, gone, 'tw1')).toBeNull()
+    repo.trashLibraryEntry(item)
+    expect(libraryList(src).map((l) => l.id)).not.toContain(item)
+    expect(libraryOutlineOf(src, item)).toBeNull()
+    expect(libraryDeckFile(src, item, ['s1'])).toBeNull()
+    expect(librarySheetFile(src, item, 'lw1')).toBeNull()
+  })
+
+  it('never carries notes, lead, method, material, goal, description, files, print rules, category or colour', () => {
+    const { src, repo, item, group, bare } = library()
+    const outlines = [item, group, bare].map((id) => libraryOutlineOf(src, id)!)
+    const data = JSON.stringify([libraryList(src), outlines])
+    const files = [item, group].flatMap((id) => {
+      const o = libraryOutlineOf(src, id)!
+      return [libraryDeckFile(src, id, o.slides.map((s) => s.key))!.html, ...o.worksheets.filter((w) => w.pages).map((w) => librarySheetFile(src, id, w.id)!.html)]
+    })
+    expect(files).toHaveLength(4)
+    for (const s of ENTRY_SECRET) {
+      expect(data).not.toContain(s)
+      for (const f of files) expect(f).not.toContain(s)
+    }
+    // the entry does hold all of it
+    for (const s of ENTRY_SECRET.filter((s) => s !== 'gast@example.com')) expect(JSON.stringify(repo.listLibrary())).toContain(s)
+    expect(data).not.toMatch(/plum|printRules|duplex|attachment|categoryId|"f1"/)
+  })
+
+  it('makes files that carry their pictures, theme and fonts as data, no script, and the policy', () => {
+    const { src, item } = library()
+    for (const html of [libraryDeckFile(src, item, ['s1', 's2'])!.html, librarySheetFile(src, item, 'lw1')!.html]) {
+      expect(html).toContain(`data:image/png;base64,${PNG.toString('base64')}`)
+      expect(html).not.toContain('asset:')
+      expect(html).not.toMatch(/<script|\bon[a-z]+\s*=|javascript:|@import/i)
+      expect(outsideAddresses(html)).toEqual([])
+      expect(html).toContain(`content="${STANDALONE_CSP}"`)
+      expect(html).toContain('data-theme="default"')
+    }
+  })
+
+  it('shows in the theme of the settings, as a workshop without one of its own', () => {
+    const { src, repo, id, item } = library()
+    const before = libraryOutlineOf(src, item)!.themeVersion
+    expect(before).toBe(outlineOf(src, id)!.themeVersion)
+    repo.createTheme({ id: 'haus', name: 'Haus', tokens: { ...DEFAULT_TOKENS, fonts: { display: 'lato', body: 'lato' } } })
+    repo.saveSettings({ ...repo.getSettings(), theme: 'haus' })
+    const o = libraryOutlineOf(src, item)!
+    expect(o.theme).toBe('haus')
+    expect(o.themeVersion).not.toBe(before)
+    expect(o.themeVersion).toBe(outlineOf(src, id)!.themeVersion)
+    expect(libraryDeckFile(src, item, ['s1'])!.html).toContain('data-theme="haus"')
+    expect(librarySheetFile(src, item, 'lw1')!.html).toContain('data-theme="haus"')
+    repo.updateTheme('haus', { css: ':scope { --radius: 0px; }' })
+    expect(libraryOutlineOf(src, item)!.themeVersion).not.toBe(o.themeVersion)
+  })
+
+  it('tells a change by the version of the slide or sheet that changed, and none where only the notes changed', () => {
+    const { src, repo, item, feedback } = library()
+    const before = libraryOutlineOf(src, item)!
+    const deck = libraryDeckFile(src, item, ['s1', 's2'])!.version
+    const page = librarySheetFile(src, item, 'lw1')!.version
+    repo.saveLibraryEntry(item, { kind: 'item', title: 'Feedback geben', data: { ...feedback, notes: 'Andere Notiz', lead: 'Jemand', method: 'Anders', description: 'Neu', goal: 'Neu' } })
+    const noted = libraryOutlineOf(src, item)!
+    expect(noted.slides).toEqual(before.slides)
+    expect(noted.worksheets).toEqual(before.worksheets)
+    expect(libraryDeckFile(src, item, ['s1', 's2'])!.version).toBe(deck)
+    expect(librarySheetFile(src, item, 'lw1')!.version).toBe(page)
+    repo.saveLibraryEntry(item, { kind: 'item', title: 'Feedback geben', data: { ...feedback, slides: [slide('s1', 'Neue Regeln'), feedback.slides[1]], worksheets: [sheet({ id: 'lw1', paper: 'A5' }), feedback.worksheets[1]] } })
+    const after = libraryOutlineOf(src, item)!
+    expect(after.slides[0].version).not.toBe(before.slides[0].version)
+    expect(after.slides[1].version).toBe(before.slides[1].version)
+    expect(after.worksheets[0].version).not.toBe(before.worksheets[0].version)
+    expect(after.worksheets[1].version).toBe(before.worksheets[1].version)
+    expect(libraryDeckFile(src, item, ['s1', 's2'])!.version).not.toBe(deck)
   })
 })

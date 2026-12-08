@@ -8,6 +8,7 @@ import type { Repo } from './repo.ts'
 import { filePaths, themeFolderFile } from './storage.ts'
 import { FOLDER_LOGOS, listThemes } from './themes.ts'
 import { cjkCodePoints, codePoints, DECK_DEFAULTS, type DeckLabels, deckOf, type DeckSlideRef } from '../src/domain/deck.ts'
+import { entryItems } from '../src/domain/copy.ts'
 import { hostSheetPage, hostSlide, pageSize, type PaperLook, paperAccentOf, paperClasses } from '../src/domain/host.ts'
 import { entriesIn, itemsIn, sortedDays } from '../src/domain/order.ts'
 import { deckPoolOf } from '../src/domain/pool.ts'
@@ -15,11 +16,11 @@ import { isLandscape, normalizeSheetHtml } from '../src/domain/sheets.ts'
 import { esc, slideTitle } from '../src/domain/slides.ts'
 import { type ThemeInfo, themeCss, titleOfTheme } from '../src/domain/theme.ts'
 import { formatTime, scheduleDay } from '../src/domain/time.ts'
-import type { ItemKind, Worksheet, WorkshopState } from '../src/domain/types.ts'
+import type { ItemKind, LibraryEntry, Worksheet, WorkshopState } from '../src/domain/types.ts'
 
 /**
- * A workshop's slides, worksheets and agenda for another program to show (docs/standalone.md): files of HTML that
- * stand on their own, built on the server. Each file carries its stylesheet, the theme with its fonts and logos and
+ * A workshop's slides, worksheets and agenda, and a library entry's slides and worksheets, for another program to show
+ * (docs/standalone.md): files of HTML that stand on their own, built on the server. Each file carries its stylesheet, the theme with its fonts and logos and
  * every picture as data, and no script at all, so a host may show it in a sandboxed frame under a policy that allows
  * none. A slide or page is laid out at its design size, as in the app, and scaled to the width it is given in steps
  * of a container query: no SVG frame (Safari places boxes in a foreignObject wrongly) and no `zoom` (it lays text
@@ -27,7 +28,8 @@ import type { ItemKind, Worksheet, WorkshopState } from '../src/domain/types.ts'
  *
  * Only what the participants of a workshop see leaves here: slides, worksheets, the plan's titles, times and short
  * descriptions (what the public agenda shows by default). Never the facilitation notes, the lead, the method, the
- * material, the goals or the members: the worksheets' facts block, which names method and material, stays empty.
+ * material, the goals or the members: the worksheets' facts block, which names method and material, stays empty. Of a
+ * library entry only its title, its tags, its slides and its worksheets.
  */
 
 export interface StandaloneSources {
@@ -139,12 +141,13 @@ interface ThemeLook {
 }
 
 /**
- * The workshop's theme with its logos and files as data. A theme that no longer exists gives the built-in one, under
- * its own name, as the browser's export does.
+ * A theme with its logos and files as data: the one named (a workshop's), or the settings' where none is named (a
+ * workshop without one, and every library entry, which has none of its own). A theme that no longer exists gives the
+ * built-in one, under its own name, as the browser's export does.
  */
-function themeOf(src: StandaloneSources, state: WorkshopState): ThemeLook {
+function themeOf(src: StandaloneSources, named: string): ThemeLook {
   const settings = src.repo.getSettings()
-  const wanted = state.workshop.theme || settings.theme || 'default'
+  const wanted = named || settings.theme || 'default'
   const themes = listThemes(src.themesDir, src.repo.listThemes())
   const info = themes.find((t) => t.id === wanted)
   const files = filePaths(src.filesDir)
@@ -270,6 +273,25 @@ function deckWithDays(src: StandaloneSources, state: WorkshopState, look: ThemeL
   })
 }
 
+/** A slide chosen for a file: its markup, its place among all the slides of what it is taken from, and what its footer says of its part. */
+interface FileSlide {
+  key: string
+  html: string
+  n: number
+  part?: string
+}
+
+/** The file of the chosen slides: each with the footer line of its label and place, named "slide n of total". */
+function slidesFile(src: StandaloneSources, look: ThemeLook, lang: Lang, label: string, chosen: FileSlide[], total: number): { html: string; slides: number; version: string } {
+  const resolve = assetResolver(src, look.dark)
+  const sections = chosen.map((d) => hostSlide(d.html, resolve, { label, n: d.n, part: d.part }))
+  const text = sections.join('')
+  const body = `<main class="sp-deck">${sections.map((s, i) => `<div class="sp-slot sp-w0" role="group" aria-label="${esc(WORDS[lang].slide(chosen[i].n, total))}"><div class="sp-in">${s}</div></div>`).join('\n')}</main>`
+  const css = [SLIDES_CSS(), look.css, fontsFor(look.css, text), FRAME_CSS, DECK_CSS, scaleSteps([1280])]
+  const title = label ? `${label} – ${WORDS[lang].slides}` : WORDS[lang].slides
+  return { html: htmlDocument(lang, look.id, title, css, body), slides: chosen.length, version: hash(look.version + chosen.map((d) => `${d.key}:${d.n}:${hash(d.html)}`).join('|')) }
+}
+
 /**
  * The slides of a file: those of `keys` that the deck has, in the deck's order, each with the footer line of its
  * place in the whole deck, so "slide 23" means the same here as in the room.
@@ -277,18 +299,12 @@ function deckWithDays(src: StandaloneSources, state: WorkshopState, look: ThemeL
 export function deckFile(src: StandaloneSources, workshopId: string, keys: string[], lang: Lang = 'de'): { html: string; slides: number; version: string } | null {
   const state = src.repo.loadWorkshop(workshopId)
   if (!state) return null
-  const look = themeOf(src, state)
+  const look = themeOf(src, state.workshop.theme)
   const deck = deckWithDays(src, state, look, lang)
   const wanted = new Set(keys)
-  const chosen = deck.map((d, i) => ({ ...d, n: i + 1 })).filter((d) => wanted.has(d.ref.key))
+  const chosen = deck.map(({ ref }, i): FileSlide => ({ key: ref.key, html: ref.html, n: i + 1, part: ref.part ? WORDS[lang].part(ref.part.n, ref.part.of) : undefined })).filter((d) => wanted.has(d.key))
   if (!chosen.length) return null
-  const title = state.workshop.title || WORDS[lang].untitled
-  const resolve = assetResolver(src, look.dark)
-  const sections = chosen.map((d) => hostSlide(d.ref.html, resolve, { label: title, n: d.n, part: d.ref.part ? WORDS[lang].part(d.ref.part.n, d.ref.part.of) : undefined }))
-  const text = sections.join('')
-  const body = `<main class="sp-deck">${sections.map((s, i) => `<div class="sp-slot sp-w0" role="group" aria-label="${esc(WORDS[lang].slide(chosen[i].n, deck.length))}"><div class="sp-in">${s}</div></div>`).join('\n')}</main>`
-  const css = [SLIDES_CSS(), look.css, fontsFor(look.css, text), FRAME_CSS, DECK_CSS, scaleSteps([1280])]
-  return { html: htmlDocument(lang, look.id, `${title} – ${WORDS[lang].slides}`, css, body), slides: chosen.length, version: hash(look.version + chosen.map((d) => `${d.ref.key}:${d.n}:${hash(d.ref.html)}`).join('|')) }
+  return slidesFile(src, look, lang, state.workshop.title || WORDS[lang].untitled, chosen, deck.length)
 }
 
 const DECK_CSS = `html,body{background:#1c1f22}
@@ -304,8 +320,11 @@ export function sheetFile(src: StandaloneSources, workshopId: string, worksheetI
   const state = src.repo.loadWorkshop(workshopId)
   const found = state && placedSheets(state).find((s) => s.sheet.id === worksheetId)
   if (!state || !found || !found.sheet.pages.length) return null
-  const sheet = found.sheet
-  const look = themeOf(src, state)
+  return pagesFile(src, themeOf(src, state.workshop.theme), found.sheet, lang)
+}
+
+/** The file of a worksheet that has pages. */
+function pagesFile(src: StandaloneSources, look: ThemeLook, sheet: Worksheet, lang: Lang): { html: string; pages: number; version: string } {
   const resolve = assetResolver(src, false)
   const date = WORDS[lang].asOf(new Intl.DateTimeFormat(LOCALE[lang], { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(sheet.updatedAt)))
   const total = sheet.pages.length
@@ -431,7 +450,7 @@ export interface Outline {
 export function outlineOf(src: StandaloneSources, workshopId: string, lang: Lang = 'de'): Outline | null {
   const state = src.repo.loadWorkshop(workshopId)
   if (!state) return null
-  const look = themeOf(src, state)
+  const look = themeOf(src, state.workshop.theme)
   const days = sortedDays(state.days)
   const agenda = agendaOf(state, lang)
   return {
@@ -456,4 +475,97 @@ export function outlineOf(src: StandaloneSources, workshopId: string, lang: Lang
     agendaVersion: hash(JSON.stringify(agenda)),
     themeVersion: hash(look.version),
   }
+}
+
+// ---------- library entries ----------
+
+/** A library entry that has something to show, as a list of them names it. */
+export interface LibraryLine {
+  id: string
+  title: string
+  tags: string[]
+  /** How many slides the entry's outline has. */
+  slides: number
+  /** How many of its worksheets have a page: the ones there is a file of. */
+  worksheets: number
+  updatedAt: string
+}
+
+export interface LibraryOutline {
+  id: string
+  title: string
+  tags: string[]
+  /** The settings' theme: an entry has none of its own. */
+  theme: string
+  updatedAt: string
+  /** `key` is the slide's own id, `n` its place among the entry's slides, `item` the title of the item it belongs to. */
+  slides: { key: string; n: number; title: string; item: string; version: string }[]
+  worksheets: { id: string; title: string; item: string; pages: number; paper: string; updatedAt: string; version: string }[]
+  /** Changes when the theme (or the owner's logo) changes: every file looks different then. */
+  themeVersion: string
+}
+
+/**
+ * The slides and worksheets of an entry, its items in order, each with the title of its item. As in a workshop's deck,
+ * a marker's and a note's slides stay out; a note item stays out altogether, its title being a facilitation note.
+ * Where two slides or two sheets of an entry share an id, the first stands for it.
+ */
+function entryParts(entry: LibraryEntry): { slides: { key: string; html: string; item: string }[]; sheets: { sheet: Worksheet; item: string }[] } {
+  const slides = new Map<string, { key: string; html: string; item: string }>()
+  const sheets = new Map<string, { sheet: Worksheet; item: string }>()
+  for (const item of entryItems(entry)) {
+    if (item.kind === 'note') continue
+    if (item.kind !== 'marker') for (const s of item.slides ?? []) if (!slides.has(s.id)) slides.set(s.id, { key: s.id, html: s.html, item: item.title })
+    for (const sheet of item.worksheets ?? []) if (!sheets.has(sheet.id)) sheets.set(sheet.id, { sheet, item: item.title })
+  }
+  return { slides: [...slides.values()], sheets: [...sheets.values()] }
+}
+
+/** The library entries in use that have a slide or a worksheet with a page, in the library's order. */
+export function libraryList(src: StandaloneSources): LibraryLine[] {
+  return src.repo.listLibrary().flatMap((entry): LibraryLine[] => {
+    const parts = entryParts(entry)
+    const worksheets = parts.sheets.filter((s) => s.sheet.pages.length).length
+    return parts.slides.length || worksheets ? [{ id: entry.id, title: entry.title, tags: entry.tags, slides: parts.slides.length, worksheets, updatedAt: entry.updatedAt }] : []
+  })
+}
+
+/** What a library entry offers to show: its slides and worksheets, with a version each to tell a change by. */
+export function libraryOutlineOf(src: StandaloneSources, entryId: string): LibraryOutline | null {
+  const entry = src.repo.getLibraryEntry(entryId)
+  if (!entry) return null
+  const look = themeOf(src, '')
+  const parts = entryParts(entry)
+  return {
+    id: entry.id,
+    title: entry.title,
+    tags: entry.tags,
+    theme: look.id,
+    updatedAt: entry.updatedAt,
+    slides: parts.slides.map((s, i) => ({ key: s.key, n: i + 1, title: slideTitle(s.html) || s.item, item: s.item, version: hash(s.html) })),
+    worksheets: parts.sheets.map(({ sheet, item }) => ({ id: sheet.id, title: sheet.title, item, pages: sheet.pages.length, paper: sheet.paper, updatedAt: sheet.updatedAt, version: sheetVersion(sheet) })),
+    themeVersion: hash(look.version),
+  }
+}
+
+/**
+ * The slides of a file: those of `keys` that the entry has, in the entry's order, each with the entry's title and its
+ * place among the entry's slides in its footer line. Nothing is generated: an entry has no title, agenda or break slides.
+ */
+export function libraryDeckFile(src: StandaloneSources, entryId: string, keys: string[], lang: Lang = 'de'): { html: string; slides: number; version: string } | null {
+  const entry = src.repo.getLibraryEntry(entryId)
+  if (!entry) return null
+  const { slides } = entryParts(entry)
+  const wanted = new Set(keys)
+  const chosen = slides.map((s, i): FileSlide => ({ key: s.key, html: s.html, n: i + 1 })).filter((s) => wanted.has(s.key))
+  if (!chosen.length) return null
+  return slidesFile(src, themeOf(src, ''), lang, entry.title, chosen, slides.length)
+}
+
+/** One worksheet of a library entry as a file, as `sheetFile` makes one of a workshop's. */
+export function librarySheetFile(src: StandaloneSources, entryId: string, worksheetId: string, lang: Lang = 'de'): { html: string; pages: number; version: string } | null {
+  const entry = src.repo.getLibraryEntry(entryId)
+  const found = entry && entryParts(entry).sheets.find((s) => s.sheet.id === worksheetId)
+  if (!found || !found.sheet.pages.length) return null
+  return pagesFile(src, themeOf(src, ''), found.sheet, lang)
 }
