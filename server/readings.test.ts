@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { forGuest, libraryForGuest } from './access.ts'
+import { createApp } from './app.ts'
+import { Hub } from './hub.ts'
 import { getMeta, openDb } from './db.ts'
 import { Ops } from './ops.ts'
 import { Repo } from './repo.ts'
@@ -281,5 +283,25 @@ describe("the agents' tools", () => {
     const listed = ops.libraryList().find((e) => e.id === saved.id) as { item: { readings: string[] } }
     expect(listed.item.readings).toEqual(['Feedback geben', 'Hintergrund'])
     expect(JSON.stringify([full, listed])).not.toContain('Geschenk')
+  })
+})
+
+describe('the app', () => {
+  it('saves a step and a library entry whose reading texts are at their limits', async () => {
+    const repo = new Repo(openDb(':memory:'))
+    const app = createApp({ repo, hub: new Hub((id) => repo.revisionOf(id)), filesDir: tmp('sp-readings-app-'), owners: [], ownerHeader: 'x-auth-request-email' })
+    const send = (address: string, body: unknown) => app.request(`http://127.0.0.1${address}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-sp': '1' }, body: JSON.stringify(body) })
+    // German prose with its umlauts, as long as a text may be
+    const line = 'Wer zuhört, fragt nach, fasst zusammen und hält die eigene Antwort zurück, bis der andere fertig ist.\n'
+    const full = Array.from({ length: MAX_READINGS }, (_, n) => reading({ id: `r${n}`, title: `Text ${n + 1}`, text: line.repeat(Math.ceil(MAX_READING_TEXT / line.length)).slice(0, MAX_READING_TEXT) }))
+    expect(full[0].text.length).toBe(MAX_READING_TEXT)
+    const ws = repo.createWorkshop({ title: 'Teamtag', date: '2026-12-10' })
+    const id = ws.workshop.id
+    expect((await send(`/api/workshops/${id}/ops`, { clientId: 'c', ops: [{ op: 'create', entity: 'item', record: item(id, ws.days[0].id, { readings: full }) }] })).status).toBe(200)
+    expect(repo.loadWorkshop(id)!.items[0].readings).toHaveLength(MAX_READINGS)
+    // the library's editor sends the whole entry with every change: it has to pass as the step's change does
+    const saved = await send('/api/library', { kind: 'item', title: 'Lange Texte', data: content({ readings: full }) })
+    expect(saved.status).toBe(201)
+    expect(repo.listLibrary()[0].data).toMatchObject({ readings: full })
   })
 })
