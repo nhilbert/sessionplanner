@@ -72,7 +72,7 @@ export const SLIDE_LAYOUTS: SlideLayoutDoc[] = [
     structure: 'ol.agenda > li > span.when? + span; or ol.blocks > li > div.head > h3 + span.when, then p; wrap ol.agenda and a figure in div.cols for a picture beside the list',
     options: 'span.break on a pause; ol.agenda.many for more than eight lines (eleven at most)',
     generated: true,
-    fits: 'eight lines, eleven with .many; the app gives a longer day a second agenda slide',
+    fits: 'eight lines, eleven with .many; a row shows two lines of text at most and is cut there; the app gives a longer day, or one with long titles, a second agenda slide',
     example: '<section class="slide agenda"><header><h2>Agenda</h2></header><ol class="agenda"><li><span class="when">09:00</span><span>Ankommen und Erwartungen</span></li><li><span class="when">09:45</span><span>Rollen im Team</span></li><li><span class="when">10:45</span><span class="break">Pause</span></li><li><span class="when">11:00</span><span>Feedback geben</span></li></ol></section>',
   },
   {
@@ -143,7 +143,7 @@ export const SLIDE_LAYOUTS: SlideLayoutDoc[] = [
     use: 'an exercise: the task, its steps, optionally the facts',
     structure: 'header > h2 (span.tag + title) + p.lead (the question or goal), then div.exercise > ol.steps + aside.facts? > dl > dt + dd (Dauer, Format, Material)',
     options: 'the facts panel only with values the plan gives; without it the steps take the width',
-    fits: 'a lead of one or two lines, up to eight one-line steps or five of two lines, and the facts panel with three or four entries',
+    fits: 'with a title and a lead of one line each: up to eight one-line steps or five of two lines, and the facts panel with three or four entries; every further line of the title or the lead takes the room of one step',
     example: '<section class="slide exercise"><header><h2><span class="tag">Übung</span> Feedback in Dreiergruppen</h2><p class="lead">Jede Person gibt einmal Feedback, bekommt einmal Feedback und beobachtet einmal</p></header><div class="exercise"><ol class="steps"><li>Beobachtung schildern, ohne zu bewerten</li><li>Wirkung auf mich benennen</li><li>Wunsch für das nächste Mal</li></ol><aside class="facts"><dl><dt>Dauer</dt><dd>30 Minuten</dd><dt>Format</dt><dd>Dreiergruppen</dd><dt>Material</dt><dd>Beobachtungsbogen</dd></dl></aside></div></section>',
   },
   {

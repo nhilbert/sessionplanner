@@ -19,6 +19,8 @@
   transform: scale(var(--s));
 }
 .slide-frame.is-button { cursor: pointer; }
+/* a slide that holds more than it shows, where slides are worked on: a mark at the lower edge, over the slide */
+.slide-frame > .slide-over { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; min-height: 2px; background: var(--rose, #b5513d); }
 .slide-frame.is-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* presenting and printing: the slide at its design size, scaled by the stage */
 .slide-stage { width: 1280px; height: 720px; position: relative; transform-origin: 0 0; contain: paint; }

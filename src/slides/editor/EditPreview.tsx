@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type AssetScope, useFrameScale, useHostHtml, useTheme, useThemeGround } from '../SlideView'
+import { slideOverflows } from '../overflow'
 import { fieldSelectors, type SlideDoc } from '@/domain/slideDoc'
 import { normalizeSlideHtml } from '@/domain/slides'
 import { cardPictureKind, figureKind } from '@/domain/pool'
@@ -147,8 +148,8 @@ export function EditPreview({ doc, html, theme, scope, focus, onFocus, onEdit, v
         const kind = kindOf(el)
         if (kind) el.dataset.t = kind
       }
-    // The section hides its overflow; its scroll size still tells whether the content runs past 1280 × 720.
-    const runsOver = sec.scrollHeight > 720 + 2 || sec.scrollWidth > 1280 + 2
+    // The section hides its overflow: whether text leaves the content area or is cut inside it is measured (overflow.ts).
+    const runsOver = slideOverflows(sec)
     setOver(runsOver)
     onOverflow?.(runsOver)
   }, [shown, selectors, onOverflow, inPlace, epoch])

@@ -1,9 +1,11 @@
 import { type ComponentProps, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { type Chrome, hostSlide } from '@/domain/host'
 import { type AssetGround, type AssetScope, api, assetUrl } from '@/api'
 import { cx } from '@/components/ui'
 import { useThemes } from '@/store/useThemes'
 import { showStage, type Staged } from './build'
+import { useSlideOverflow } from './overflow'
 import './slides.css'
 import './themes/default.css'
 import './host.css'
@@ -136,13 +138,17 @@ export function useFrameScale(ref: React.RefObject<HTMLElement | null>): number 
  * One slide in a 16:9 frame that scales the slide to its width: a thumbnail in a strip, a card in a grid, a
  * large preview. The frame measures itself; nothing in the slide knows about its size.
  */
-export function SlideView({ html, theme, scope, chrome, build, className, onClick, label, ...rest }: { html: string; theme: string; scope: AssetScope; chrome?: Chrome; /** Shown at a stage of its build; without it the slide stands whole. */ build?: Staged; className?: string; onClick?: () => void; label?: string } & Omit<ComponentProps<'div'>, 'onClick'>) {
+export function SlideView({ html, theme, scope, chrome, build, className, onClick, label, check, onOverflow, ...rest }: { html: string; theme: string; scope: AssetScope; chrome?: Chrome; /** Shown at a stage of its build; without it the slide stands whole. */ build?: Staged; className?: string; onClick?: () => void; label?: string; /** Where slides are worked on: a slide that holds more than it shows gets a mark at its lower edge (never where a deck is presented). */ check?: boolean; /** With check: hears whether the slide holds too much. */ onOverflow?: (over: boolean) => void } & Omit<ComponentProps<'div'>, 'onClick'>) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const scale = useFrameScale(ref)
   const rendered = useHostHtml(html, scope, chrome, useThemeGround(theme), !!build)
-  useTheme(theme)
+  const themeId = useTheme(theme)
+  const themeVersion = useThemes((s) => s.themes.find((x) => x.id === themeId)?.updatedAt)
   useStage(root, rendered, build)
+  const [over, setOver] = useState(false)
+  useSlideOverflow(root, `${rendered}|${themeId}|${themeVersion}`, check ? (now) => (setOver(now), onOverflow?.(now)) : undefined)
   const button = !!onClick
   return (
     <div
@@ -157,6 +163,7 @@ export function SlideView({ html, theme, scope, chrome, build, className, onClic
       {...rest}
     >
       <div ref={root} className="slide-root" data-theme={theme} dangerouslySetInnerHTML={{ __html: rendered }} />
+      {check && over && <span className="slide-over" role="img" aria-label={t('slides.overflowMark')} title={t('slides.overflowMark')} />}
     </div>
   )
 }

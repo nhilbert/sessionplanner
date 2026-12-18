@@ -1,5 +1,6 @@
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Shuffle } from 'lucide-react'
+import { AlertTriangle, Shuffle } from 'lucide-react'
 import type { WorkshopState } from '@/domain/types'
 import { newId, type Op } from '@/domain/ops'
 import type { DeckSlideRef } from '@/domain/deck'
@@ -24,6 +25,10 @@ export function DeckPanel({ data, change, onNotice }: { data: WorkshopState; cha
   const { t } = useTranslation()
   const { deck, theme, options, update, pool } = useDeck(data)
   const pictures = pool.pictures.length + pool.illustrations.length
+  // the slides that hold more than they show, as their thumbnails measure it: named here, never where the deck is presented
+  const [over, setOver] = useState<ReadonlySet<string>>(new Set())
+  const report = useCallback((key: string, now: boolean) => setOver((was) => (was.has(key) === now ? was : new Set(now ? [...was, key] : [...was].filter((k) => k !== key)))), [])
+  const full = useMemo(() => deck.flatMap((s, i) => (over.has(s.key) ? [{ key: s.key, n: i + 1 }] : [])), [deck, over])
   const title = data.workshop.title || t('workshops.untitled')
   const scope = { workshopId: data.workshop.id }
   // ---- the steps' slides: sorted, moved, duplicated and removed in place, each one change of the planner ---------
@@ -71,6 +76,12 @@ export function DeckPanel({ data, change, onNotice }: { data: WorkshopState; cha
           </>
         )}
       </div>
+      {full.length > 0 && (
+        <button type="button" onClick={() => useSlideEditing.getState().open({ kind: 'deck', key: full[0].key })} className="flex w-full items-start gap-2 rounded-md bg-amber-soft px-2.5 py-1.5 text-left text-[12px] leading-snug text-amber" role="status">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+          <span>{t('slides.overflowSlides', { count: full.length, list: full.map((s) => s.n).join(', ') })}</span>
+        </button>
+      )}
       {!deck.some((s) => !s.generated) && <p className="text-[13px] text-ink-3">{t('slides.deckEmpty')}</p>}
       <ol className="grid grid-cols-2 gap-2">
         <SlideSort onDrop={drop} overlay={(key) => <SlideView html={deck.find((s) => s.key === key)?.html ?? ''} theme={theme} scope={scope} />}>
@@ -79,7 +90,7 @@ export function DeckPanel({ data, change, onNotice }: { data: WorkshopState; cha
             return (
               <li key={s.key} className="min-w-0">
                 <SortSlide id={s.key} fixed={!at} menu={at && <SlideMenu n={i + 1} onMove={() => useSlideMoving.getState().ask(at.itemId, at.slideId)} onDuplicate={() => duplicate(at)} onRemove={() => remove(at)} />}>
-                  <SlideView html={s.html} theme={theme} scope={scope} chrome={{ label: title, n: i + 1, part: s.part && t('slides.part', s.part) }} onClick={() => useSlideEditing.getState().open({ kind: 'deck', key: s.key })} label={t('slides.slide', { n: i + 1 })} />
+                  <SlideView html={s.html} theme={theme} scope={scope} chrome={{ label: title, n: i + 1, part: s.part && t('slides.part', s.part) }} check onOverflow={(now) => report(s.key, now)} onClick={() => useSlideEditing.getState().open({ kind: 'deck', key: s.key })} label={t('slides.slide', { n: i + 1 })} />
                 </SortSlide>
                 <div className={cx('mt-0.5 flex gap-1 truncate text-[11px]', s.generated ? 'text-ink-3' : 'text-ink-2')}>
                   <span className="tnum">{i + 1}</span>

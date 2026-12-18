@@ -160,12 +160,16 @@
 .slide.agenda ol.agenda > li::before { content: counter(n, decimal-leading-zero); font-size: 22px; }
 .slide.agenda ol.agenda .when { font-size: 18px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
 .slide.agenda ol.agenda > li:not(:has(.when)) { grid-template-columns: 56px minmax(0, 1fr); }
+/* a row's text holds two lines and is cut there, so the height of a slide's rows can be told beforehand (src/domain/deck.ts) */
+.slide.agenda ol.agenda > li > span:not(.when) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .slide.agenda ol.agenda .break { color: var(--fg-3); }
 .slide.agenda ol.agenda.many { font-size: 20px; }
 .slide.agenda ol.agenda.many > li { padding: 6px 0; }
 .slide.agenda ol.agenda.many .when { font-size: 15px; }
 .slide.agenda:has(> .cols) > .cols { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 64px; align-items: end; flex: 1 1 auto; margin-top: 0; }
-.slide.agenda .cols ol.agenda { max-width: none; }
+/* beside a picture the list is never higher than its column: rows that do not fit are cut at the bottom, as without a
+   picture, and never rise over the title. Only a limit, so a theme that places the list itself keeps its place. */
+.slide.agenda .cols ol.agenda { max-width: none; max-height: 100%; }
 .slide.agenda .cols figure { position: relative; margin: 0 -64px -96px 0; min-height: 0; align-self: stretch; }
 .slide.agenda .cols figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .slide.agenda ol.blocks { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; }
@@ -287,15 +291,17 @@
 .slide.exercise .lead { font-size: 22px; color: var(--fg-2); }
 .slide .exercise { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 72px; align-items: end; }
 .slide .exercise:not(:has(aside.facts)) { grid-template-columns: minmax(0, 1fr); }
-.slide ol.steps { list-style: none; counter-reset: n; display: flex; flex-direction: column; font-size: 23px; line-height: 1.4; border-bottom: 1px solid var(--line); }
-.slide ol.steps > li { position: relative; padding: 12px 0 12px 72px; border-top: 1px solid var(--line); counter-increment: n; }
+.slide ol.steps { list-style: none; counter-reset: n; display: flex; flex-direction: column; font-size: 22px; line-height: 1.38; border-bottom: 1px solid var(--line); }
+.slide ol.steps > li { position: relative; padding: 10px 0 10px 72px; border-top: 1px solid var(--line); counter-increment: n; }
 .slide ol.steps > li::before { content: counter(n, decimal-leading-zero); display: inline-block; width: 72px; margin-left: -72px; line-height: 0; font-size: 1.2em; }
 .slide ol.steps:has(> li:nth-child(6)) { font-size: 20px; }
 .slide ol.steps:has(> li:nth-child(6)) > li { padding-top: 8px; padding-bottom: 8px; }
-.slide aside.facts { background: var(--tint, var(--surface)); border-radius: var(--radius, 8px); padding: 28px 32px 32px; }
-.slide aside.facts dl { display: flex; flex-direction: column; gap: 18px; margin: 0; }
+.slide aside.facts { background: var(--tint, var(--surface)); border-radius: var(--radius, 8px); padding: 24px 28px 26px; }
+/* a label stands with its value: the space is below each pair, not between every line */
+.slide aside.facts dl { display: flex; flex-direction: column; gap: 0; margin: 0; }
 .slide aside.facts dt { font: 700 12px/1.2 var(--font-body), 'Noto Sans JP'; letter-spacing: 0.2em; text-transform: uppercase; color: var(--kicker, var(--accent-deep, var(--accent))); margin-bottom: 4px; }
-.slide aside.facts dd { margin: 0; font: 700 22px/1.3 var(--font-display), 'Noto Sans JP'; letter-spacing: -0.01em; color: var(--fg); }
+.slide aside.facts dd { margin: 0 0 16px; font: 700 22px/1.3 var(--font-display), 'Noto Sans JP'; letter-spacing: -0.01em; color: var(--fg); }
+.slide aside.facts dl > dd:last-child, .slide aside.facts dl > div:last-child > dd { margin-bottom: 0; }
 
 /* steps: a horizontal sequence, a numeral above each, no arrows */
 .slide ol.flow { list-style: none; counter-reset: n; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 48px; align-items: start; }
