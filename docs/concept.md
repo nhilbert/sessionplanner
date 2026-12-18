@@ -16,7 +16,7 @@ Decisions are in section 10; the stages are in section 9.
 | Concept | Fields | Notes |
 |---|---|---|
 | **Workshop** | title, client, location, goal, notes, time zone (Europe/Berlin), archived | Has one or more days and one parking lot. |
-| **Day** | date, start time, target end time (optional) | Ordered by position. Times are minutes after midnight in the workshop's time zone. |
+| **Day** | date, title (optional), start time, target end time (optional) | Ordered by position. Times are minutes after midnight in the workshop's time zone. |
 | **Agenda item** | kind, title, short description, duration, fixed start (optional), goal, method, lead, notes, material, attachments | In a day (ordered) or in the parking lot. Start and end are *computed*, never typed (section 4). |
 | **Material** | list on an item (or on the workshop as a whole): label, quantity, optional link | Rolls up into the workshop's packing list (section 5). |
 | **Group** | title | A heading over consecutive items of a day or the parking lot. Groups and ungrouped items share the day's order; members have their own order inside the group. |
@@ -155,6 +155,11 @@ On the owner's retired instance there was no public access, so no share links: e
 - The trash removes files before their records, so a file that cannot go is tried again. A workshop in the trash stays as it went in. The exports of all data and media hold it too, apart and marked.
 - An exported deck takes only the theme's own pictures and fonts, so a `url()` in a theme cannot reach another address with the rights of whoever exports. A build can leave a theme's own CSS to the real owner (`ownerOnly`, with the check on its server), as those rules apply to the whole page.
 - A release passes `npm run check` of the second instance: its tests and the core's under its lockfile, on the pinned commit.
+
+**2026-12-18, a day's title, and a description that stays in sight**
+
+- A day of a workshop with several days carries a title: a few words on what the day is about, under its date in the planner, after the date on the printouts, in the Markdown and in the guests' agenda. Asked for by a user who plans several days; a group or a marker at the start of a day said the same only by a detour. A workshop of one day shows no day title anywhere, in the planner or on paper: the workshop's own title says it; a title set before the other days were removed is kept and shows again with a second day. The generated title slides do not show it yet. Agents set it with `day_add` and `day_update`.
+- A unit too short for a line of description shows the description's first line beside its title. Until then a description vanished from the agenda when a unit was dragged shorter, which read as lost text. Considered and dropped: a switch that shows descriptions always and gives up rows as high as they last (dragging a unit's edge needs that height), and switches for the fields a row shows (the planning overview is that table already).
 
 **2026-12-08, reading texts**
 

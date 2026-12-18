@@ -5,7 +5,6 @@ import type { WorkshopState } from '@/domain/types'
 import { newId, type Op } from '@/domain/ops'
 import type { DeckSlideRef } from '@/domain/deck'
 import { MAX_SLIDES } from '@/domain/slides'
-import { sampleTextsOf } from '@/domain/starters'
 import { dropIndex, hasRoom } from '@/domain/slideMove'
 import { usePlanner } from '@/store/usePlanner'
 import { cx } from '@/components/ui'
@@ -26,8 +25,6 @@ export function DeckPanel({ data, change, onNotice }: { data: WorkshopState; cha
   const { t } = useTranslation()
   const { deck, theme, options, update, pool } = useDeck(data)
   const pictures = pool.pictures.length + pool.illustrations.length
-  // the slides of the steps that still say a starter's sample words: named before the deck is shown or exported
-  const sampled = useMemo(() => deck.flatMap((s, i) => (!s.generated && sampleTextsOf(s.html).length ? [{ key: s.key, n: i + 1 }] : [])), [deck])
   // the slides that hold more than they show, as their thumbnails measure it: named here, never where the deck is presented
   const [over, setOver] = useState<ReadonlySet<string>>(new Set())
   const report = useCallback((key: string, now: boolean) => setOver((was) => (was.has(key) === now ? was : new Set(now ? [...was, key] : [...was].filter((k) => k !== key)))), [])
@@ -79,12 +76,6 @@ export function DeckPanel({ data, change, onNotice }: { data: WorkshopState; cha
           </>
         )}
       </div>
-      {sampled.length > 0 && (
-        <button type="button" onClick={() => useSlideEditing.getState().open({ kind: 'deck', key: sampled[0].key })} className="flex w-full items-start gap-2 rounded-md bg-amber-soft px-2.5 py-1.5 text-left text-[12px] leading-snug text-amber">
-          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-          <span>{t('slides.sampleSlides', { count: sampled.length, list: sampled.map((s) => s.n).join(', ') })}</span>
-        </button>
-      )}
       {full.length > 0 && (
         <button type="button" onClick={() => useSlideEditing.getState().open({ kind: 'deck', key: full[0].key })} className="flex w-full items-start gap-2 rounded-md bg-amber-soft px-2.5 py-1.5 text-left text-[12px] leading-snug text-amber" role="status">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />

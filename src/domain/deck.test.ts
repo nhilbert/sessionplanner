@@ -8,7 +8,7 @@ const labels: DeckLabels = { untitled: 'Ohne Titel', day: (n) => `Tag ${n}`, age
 const item = (id: string, over: Partial<Item>): Item => ({ id, workshopId: 'w', dayId: 'd1', position: 1, groupId: null, kind: 'block', title: id, description: '', duration: 30, fixedStart: null, goal: '', method: '', lead: '', notes: '', materials: [], attachmentIds: [], printRules: {}, groups: 1, slides: [], worksheets: [], readings: [], categoryId: null, color: null, ...over })
 const state: WorkshopState = {
   workshop: { id: 'w', title: 'Teamtag <A&B>', client: 'Example Ltd', location: 'Bonn', goal: '', notes: '', timezone: 'Europe/Berlin', theme: '', packing: {}, pictures: {}, variants: {}, materials: [], participants: null, archived: false, createdAt: '', updatedAt: '' },
-  days: [{ id: 'd1', workshopId: 'w', position: 1, date: '2026-11-10', startMin: 540, endMin: 1020 }],
+  days: [{ id: 'd1', workshopId: 'w', position: 1, date: '2026-11-10', startMin: 540, endMin: 1020, title: '' }],
   groups: [{ id: 'g', workshopId: 'w', dayId: 'd1', position: 2, title: 'Block A' }],
   items: [
     item('a', { position: 1, slides: [{ id: 's1', html: '<section class="slide list"><p>eins</p></section>' }, { id: 's2', html: '<section class="slide list"><p>zwei</p></section>' }] }),
@@ -78,7 +78,7 @@ describe('deckOf', () => {
     expect(pages.every((p) => p.rows >= 1 && p.rows <= 11)).toBe(true)
   })
   it('names the days when there are several', () => {
-    const two = { ...state, days: [...state.days, { id: 'd2', workshopId: 'w', position: 2, date: '2026-11-11', startMin: 540, endMin: null }] }
+    const two = { ...state, days: [...state.days, { id: 'd2', workshopId: 'w', position: 2, date: '2026-11-11', startMin: 540, endMin: null, title: '' }] }
     const deck = deckOf(two, labels, { ...DECK_DEFAULTS, agenda: false, breaks: false })
     expect(deck.filter((s) => s.generated === 'title').map((s) => s.caption)).toEqual(['Tag 1', 'Tag 2'])
     expect(deck[deck.length - 1].html).toContain('Tag 2 · 2026-11-11')
@@ -155,7 +155,7 @@ describe('pictures chosen by hand', () => {
 describe('the variant of a title slide', () => {
   const pool: DeckPool = { pictures: ['a'.repeat(64), 'b'.repeat(64), 'c'.repeat(64)], illustrations: [], whole: false }
   const on = { agenda: true, breaks: true, groups: false, pictures: true, shift: 0 }
-  const two: WorkshopState = { ...state, days: [...state.days, { id: 'd2', workshopId: 'w', position: 2, date: '2026-11-11', startMin: 540, endMin: 1020 }] }
+  const two: WorkshopState = { ...state, days: [...state.days, { id: 'd2', workshopId: 'w', position: 2, date: '2026-11-11', startMin: 540, endMin: 1020, title: '' }] }
   const pictureOf = (deck: ReturnType<typeof deckOf>, key: string) => /asset:([0-9a-f]{64})/.exec(deck.find((s) => s.key === key)!.html)?.[1]
 
   it('stands on the slide as a class, per day; a slide without a choice carries its theme\'s', () => {
@@ -261,7 +261,7 @@ describe('photos and illustrations', () => {
 describe('a theme that keeps its generated slides to pictures chosen by hand', () => {
   const photos = ['a'.repeat(64), 'b'.repeat(64), 'c'.repeat(64)]
   const on = { agenda: true, breaks: true, groups: false, pictures: true, shift: 0 }
-  const two: WorkshopState = { ...state, days: [...state.days, { id: 'd2', workshopId: 'w', position: 2, date: '2026-11-11', startMin: 540, endMin: 1020 }] }
+  const two: WorkshopState = { ...state, days: [...state.days, { id: 'd2', workshopId: 'w', position: 2, date: '2026-11-11', startMin: 540, endMin: 1020, title: '' }] }
   const pictureOf = (deck: ReturnType<typeof deckOf>, key: string) => /asset:([0-9a-f]{64})/.exec(deck.find((s) => s.key === key)!.html)?.[1]
 
   it('shows no pool picture on agenda and break slides, as before the pool had any, and the title slides keep theirs', () => {

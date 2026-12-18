@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, BookmarkPlus, CalendarPlus, ChevronDown, ChevronRight, Copy, Link2, Minus, Pin, Plus, Trash2, X } from 'lucide-react'
+import { useNavigate } from 'react-router'
+import { Archive, BookmarkPlus, CalendarPlus, ChevronDown, ChevronRight, Copy, Link2, Minus, Pin, Plus, Settings, Trash2, X } from 'lucide-react'
 import type { Attachment, Item, ItemKind, Material, PaletteKey, WorkshopState } from '@/domain/types'
 import { newId, type ItemFields, type Op } from '@/domain/ops'
 import { entriesIn, membersOf, placeIn, positionAtEnd, sortedDays } from '@/domain/order'
@@ -426,6 +427,9 @@ function FactLabel({ children, top }: { children: ReactNode; top?: boolean }) {
 function CategoryMenu({ item, onSet }: { item: Item; onSet: (fields: Partial<ItemFields>) => void }) {
   const { t } = useTranslation()
   const categories = useSettings((s) => s.settings.categories)
+  // The categories are the owner's settings: only the owner gets the way there.
+  const owner = useSettings((s) => s.me.owner)
+  const navigate = useNavigate()
   const category = categories.find((c) => c.id === item.categoryId)
   const name = category ? categoryName(category, t) : t('item.noCategory')
   const dot = (key: PaletteKey | null, className?: string) => <span aria-hidden className={cx('block h-2.5 w-2.5 shrink-0 rounded-full', !key && 'border border-dashed border-line-2', className)} style={{ background: colorVar(key) }} />
@@ -447,6 +451,7 @@ function CategoryMenu({ item, onSet }: { item: Item; onSet: (fields: Partial<Ite
       items={[
         ...categories.map((c) => ({ label: categoryName(c, t), icon: dot(c.color, 'mt-[3px]'), checked: c.id === item.categoryId, onSelect: () => onSet({ categoryId: c.id }) })),
         { label: t('item.noCategory'), icon: dot(null, 'mt-[3px]'), checked: !item.categoryId, separated: true, onSelect: () => onSet({ categoryId: null }) },
+        ...(owner ? [{ label: t('item.manageCategories'), hint: t('item.manageCategoriesHint'), icon: <Settings size={14} />, separated: true, onSelect: () => void navigate('/settings#categories') }] : []),
       ]}
       footer={
         <>

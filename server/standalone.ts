@@ -427,6 +427,8 @@ export interface AgendaRow {
 export interface AgendaDay {
   id: string
   date: string
+  /** What the day is about, where it has a title and the workshop several days. */
+  title?: string
   start: string
   end: string | null
   rows: AgendaRow[]
@@ -437,6 +439,8 @@ export interface AgendaDay {
  * what the public agenda can show; no notes. The program that shows it chooses what of it to show.
  */
 export function agendaOf(state: WorkshopState, lang: Lang = 'de'): AgendaDay[] {
+  // a day's title is for telling several days apart: a workshop of one day shows none
+  const titled = state.days.length > 1
   return sortedDays(state.days).map((day) => {
     const schedule = scheduleDay(day.startMin, day.endMin, itemsIn(state, day.id))
     const rows: AgendaRow[] = []
@@ -472,7 +476,7 @@ export function agendaOf(state: WorkshopState, lang: Lang = 'de'): AgendaDay[] {
         })
       }
     }
-    return { id: day.id, date: day.date, start: formatTime(day.startMin), end: rows.length ? formatTime(last) : null, rows }
+    return { id: day.id, date: day.date, ...(titled && day.title?.trim() ? { title: day.title.trim() } : {}), start: formatTime(day.startMin), end: rows.length ? formatTime(last) : null, rows }
   })
 }
 

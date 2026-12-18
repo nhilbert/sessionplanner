@@ -153,6 +153,7 @@ export function Inline({
   inputClassName,
   label,
   disabled,
+  hint,
 }: {
   value: string
   display?: React.ReactNode
@@ -162,6 +163,8 @@ export function Inline({
   inputClassName?: string
   label: string
   disabled?: boolean
+  /** The tooltip of the text while it is not edited, where it should say more than the label: the value in full where the line cuts it. */
+  hint?: string
 }) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(value)
@@ -177,7 +180,7 @@ export function Inline({
       <span
         role="button"
         tabIndex={-1}
-        title={label}
+        title={hint ?? label}
         onClick={(e) => {
           // Shift/Ctrl/Cmd-click selects the card instead; dragging from here works as from anywhere on the card.
           if (e.shiftKey || e.metaKey || e.ctrlKey) return
@@ -317,6 +320,9 @@ export function ItemCard({ item, slot, segmentEnd, ppm, color, showDescription =
   // The line of signs (notes, material, slides, lead) needs a third line's room where a description stands above it;
   // a row that is too low for it shows the description alone instead of a line cut in half.
   const describes = roomy && showDescription && !!item.description
+  // A row too low for a line of its own keeps the description in sight: its first line beside the title, as far as
+  // there is room. So a description does not vanish when a step is made shorter, and the row stays as high as it lasts.
+  const aside = !describes && showDescription ? item.description.trim().split('\n')[0] : ''
   const signs = roomy && (!height || !describes || height >= 76)
   // Off the timeline (parking lot, the card under the pointer while dragging) an entry is a small card of its own.
   const alone = !ppm
@@ -343,7 +349,17 @@ export function ItemCard({ item, slot, segmentEnd, ppm, color, showDescription =
             <div className="flex items-baseline gap-2.5">
               {start && <span className={cx('w-[46px] shrink-0', pause ? 'font-semibold' : 'font-bold text-brand-ink')}>{start}</span>}
               {pause && <Coffee size={14} className="shrink-0 self-center" />}
-              <span className={cx('min-w-0 flex-1 truncate', !pause && 'font-semibold')}>{title()}</span>
+              {aside ? (
+                // The title comes first: where less than a few words of the description fit beside it, the description
+                // wraps to a second line, and that line is out of sight (the box is one line high).
+                <span className="flex h-[1.25lh] min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-4 overflow-hidden">
+                  {/* While the title is edited its field takes the line. */}
+                  <span className={cx('min-w-0 max-w-full truncate has-[input]:w-full', !pause && 'font-semibold')}>{title()}</span>
+                  <span className="min-w-[7rem] flex-1 truncate text-[13px] text-ink-2">{aside}</span>
+                </span>
+              ) : (
+                <span className={cx('min-w-0 flex-1 truncate', !pause && 'font-semibold')}>{title()}</span>
+              )}
               {category && <span className="shrink-0 text-[12px] font-semibold text-ink-2 @max-md:hidden">{category}</span>}
               {onOpenTime ? (
                 <TimeButton label={t('item.duration')} onOpen={(r) => onOpenTime('duration', r)} className="tnum shrink-0 text-[13px] text-ink-2">

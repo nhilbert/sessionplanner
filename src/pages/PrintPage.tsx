@@ -26,7 +26,7 @@ export default function PrintPage() {
   const { t } = useTranslation()
   const [data, setData] = useState<WorkshopState | null>(null)
   const [failed, setFailed] = useState(false)
-  const { settings, loaded, load } = useSettings()
+  const { settings, loaded, load, me } = useSettings()
   const { themes, load: loadThemes } = useThemes()
   const v: PrintVariant = isPrintVariant(variant) ? variant : 'plan'
 
@@ -51,5 +51,5 @@ export default function PrintPage() {
   // one reading text: also from a parked step, as the step's own print button opens it
   if (variant === 'reading') return <ReadingPrint reading={data.items.flatMap((i) => i.readings ?? []).find((r) => r.id === params.get('reading')) ?? null} logo={brand.logo} />
   const info = themes.find((x) => x.id === brand.theme)
-  return <PrintView key={v} data={data} variant={v} logo={brand.logo} logoSource={brand.source} themeName={info ? themeLabel(info, info.id, t) : brand.theme} categories={settings.categories} onVariant={(next) => void navigate(`/w/${id}/print/${next}`, { replace: true })} />
+  return <PrintView key={v} data={data} variant={v} logo={brand.logo} logoSource={brand.source} themeName={info ? themeLabel(info, info.id, t) : brand.theme} categories={settings.categories} owner={me.owner && data.access?.role !== 'view'} onVariant={(next) => void navigate(`/w/${id}/print/${next}`, { replace: true })} />
 }

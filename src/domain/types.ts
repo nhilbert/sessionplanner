@@ -87,6 +87,8 @@ export interface Day {
   /** Minutes after midnight in the workshop's time zone. */
   startMin: number
   endMin: number | null
+  /** What the day is about, in a few words; '' = none. Shown under the date, in the planner and on the printouts, where the workshop has several days. */
+  title: string
 }
 
 /** A heading over consecutive items (a topic or sub-session). */

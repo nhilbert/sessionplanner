@@ -12,6 +12,8 @@ export interface MenuItem {
   checked?: boolean
   /** A line above this item: the start of a new group (output after printing, delete after the rest). */
   separated?: boolean
+  /** A small heading above this item: what the group it starts is for ("Print or save as PDF"). It starts the group as `separated` does. */
+  heading?: string
   /** A short second line: what the choice gives (an editable PowerPoint, a PDF as seen here). */
   hint?: string
   disabled?: boolean
@@ -129,7 +131,8 @@ export default function Menu({
         <Sheet open onClose={() => setOpen(false)} label={label} title={title ?? label}>
           {header && <div className="mb-1 border-b border-line px-2 pb-2">{header}</div>}
           {items.map((it, i) => (
-            <div key={i} className={cx(it.separated && i > 0 && 'mt-1 border-t border-line pt-1')}>
+            <div key={i} className={cx((it.separated || it.heading) && i > 0 && 'mt-1 border-t border-line pt-1')}>
+              {it.heading && <div className="px-2 pb-1 pt-2 text-[12px] font-semibold text-ink-3">{it.heading}</div>}
               <SheetRow icon={it.icon} checked={it.checked} danger={it.danger} disabled={it.disabled} onClick={() => pick(it)} className="disabled:opacity-40">
                 {it.label}
               </SheetRow>
@@ -155,7 +158,8 @@ export default function Menu({
           >
             {header && <div className="mb-1 border-b border-line px-3 py-2">{header}</div>}
             {items.map((it, i) => (
-              <div key={i} role="none" className={cx(it.separated && i > 0 && 'mt-1 border-t border-line pt-1')}>
+              <div key={i} role="none" className={cx((it.separated || it.heading) && i > 0 && 'mt-1 border-t border-line pt-1')}>
+                {it.heading && <div className="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold text-ink-3">{it.heading}</div>}
                 <button
                   type="button"
                   role="menuitem"

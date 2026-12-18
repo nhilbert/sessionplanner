@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { isSampleText, isSampleWord, SAMPLE_SETS, sampleSets } from './sampleSets.ts'
+import { isSampleWord, SAMPLE_SETS, sampleSets } from './sampleSets.ts'
 import { layoutSpec, parseSlide } from './slideDoc.ts'
-import { normalizeSlideHtml } from './slides.ts'
-import { sampleTextsOf, STARTER_GROUPS, STARTERS, starterDoc, startersFor, starterSlide } from './starters.ts'
+import { normalizeSlideHtml, slideText } from './slides.ts'
+import { STARTER_GROUPS, STARTERS, starterDoc, startersFor, starterSlide } from './starters.ts'
 import { cardPictureKind, type DeckPool, EMPTY_DECK_POOL, figureKind } from './pool.ts'
 
 const PHOTOS = ['3f2a9c1e5b7d4a6f', '4f2a9c1e5b7d4a6f', '5f2a9c1e5b7d4a6f']
@@ -24,8 +24,6 @@ describe('starter slides', () => {
             const max = layoutSpec(doc.layout)?.max
             const count = (doc.points ?? doc.cards ?? doc.steps ?? doc.letters ?? doc.boxes ?? doc.table?.rows ?? []).length
             if (max !== undefined) expect(count, what).toBeLessThanOrEqual(max)
-            // its words are known as sample text
-            expect(sampleTextsOf(html).length, what).toBeGreaterThan(0)
           }
   })
   it('has the same subjects in both languages and a group for every starter', () => {
@@ -84,27 +82,32 @@ describe('starter slides', () => {
       for (const c of doc.cards ?? []) if (c.image) expect(cardPictureKind(doc) === 'illustration' ? DRAWN : PHOTOS, starter.id).toContain(c.image)
     }
   })
-  it('tells sample phrases from an author’s words', () => {
-    const set = SAMPLE_SETS.en[0]
-    expect(isSampleText(set.question)).toBe(true)
-    expect(isSampleText(` ${set.points[0].text} `)).toBe(true)
-    // one word may be anybody's: selected when edited, never reported
-    expect(isSampleText('Risks')).toBe(false)
+  it('tells sample words from what any workshop says', () => {
+    const en = SAMPLE_SETS.en[0]
+    expect(isSampleWord(en.question)).toBe(true)
+    expect(isSampleWord(` ${en.points[0].text} `)).toBe(true)
     expect(isSampleWord('Risks')).toBe(true)
     // labels a real slide says too
     expect(isSampleWord('Duration')).toBe(false)
     expect(isSampleWord('Monday')).toBe(false)
-    expect(isSampleText('Our real agenda for Thursday')).toBe(false)
+    expect(isSampleWord('Our real agenda for Thursday')).toBe(false)
+    for (const set of [...SAMPLE_SETS.de, ...SAMPLE_SETS.en]) {
+      // an exercise's duration and format are said the same way on real slides
+      const [duration, format, material] = set.exercise.facts.map(([, value]) => value)
+      for (const own of [duration, format]) expect(isSampleWord(own), own).toBe(false)
+      // the material of the sample exercise, a figure and the ends of an axis are the sample's own
+      for (const sample of [material, ...set.numbers.filter((n) => n.value.length >= 2).map((n) => n.value), ...set.axes.y, ...set.axes.x]) expect(isSampleWord(sample), sample).toBe(true)
+    }
   })
-  it('reports what is left of the sample on a slide, and nothing once it is replaced', () => {
-    const set = SAMPLE_SETS.de[1]
-    const starter = STARTERS.find((s) => s.id === 'cards')!
-    const html = normalizeSlideHtml(starterSlide(starter, set))
-    expect(sampleTextsOf(html)).toContain(set.title)
-    let mine = html.replace(set.title, 'Unsere drei Regeln')
-    for (const p of set.points.slice(0, 3)) mine = mine.replace(p.title, 'Eigener Titel').replace(p.text, 'Eigener Text dazu')
-    expect(sampleTextsOf(mine)).toEqual([])
-    expect(sampleTextsOf('')).toEqual([])
+  it('fills every starter with words that are selected as a whole when they are edited', () => {
+    for (const lang of ['de', 'en'] as const)
+      for (const set of SAMPLE_SETS[lang])
+        for (const starter of STARTERS) {
+          const html = normalizeSlideHtml(starterSlide(starter, set))
+          // every stretch of text between two tags is one element's own words
+          const texts = html.replace(/<svg[\s\S]*?<\/svg>/g, '<i></i>').split(/<[^>]+>/).map((part) => slideText(part)).filter(Boolean)
+          expect(texts.some(isSampleWord), `${starter.id} · ${set.name}`).toBe(true)
+        }
   })
 })
 

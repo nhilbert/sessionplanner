@@ -71,6 +71,7 @@ export function DayHeading({ day, index, count, schedule, rows, variant }: { day
       <span className="text-[15px] font-semibold">
         {count > 1 && <span className="mr-2 text-black/50">{t('print.day', { n: index + 1 })}</span>}
         {formatDate(day.date, LONG_DATE)}
+        {count > 1 && day.title && <span className="ml-2 font-normal">· {day.title}</span>}
       </span>
       <span className="text-[12px] text-black/65 tnum">
         {formatTime(day.startMin)}–{formatTime(schedule.end)}

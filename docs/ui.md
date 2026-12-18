@@ -53,6 +53,11 @@ hangs on the body and takes the page's colours.
 - Fields are 38 px high; on coarse pointers controls grow to about 40 px (`pointer-coarse:`), small ones get the
   invisible slop of `.tap`.
 - Selection is a fill in `accent-soft`, never a ring. A segmented control shows the chosen part in `brand`.
+- **Ways instead of help pages.** Where a thing is used but set up elsewhere, the place of use names the way: the
+  category menu of an entry leads to the categories in the settings, a print view to the logo and the themes. A menu
+  with two kinds of choices says so in a small heading above each group (`heading` in `components/Menu.tsx`): "Output"
+  names printing and downloading. The planner printed from the browser gives a sheet that says where the printouts
+  are, not a cut-off working view. There is no help page to keep in step with the app.
 
 ## The agenda
 
@@ -63,13 +68,18 @@ hangs on the body and takes the page's colours.
   (`.run`, `src/planner/DayColumn.tsx`), so the parts move with their rows while one is dragged, and the cards are
   cut anew after every change. A break put into a card splits it; a break taken away joins two.
 - **A unit** is a row: a 6 px rail in its category's colour, the start time, the title, the category's name, the
-  length. Its height follows its length and the chosen view (S, M, L), as before.
+  length. Its height follows its length and the chosen view (S, M, L), as before. Its short description stands on a
+  line of its own where the row is high enough, and beside the title, cut to one line, where it is not: what was
+  written stays in sight when a unit is made shorter.
 - **A group** is the app's real container: a title row on the ground's tint, its units indented below, no second
   frame. Folded, its rail shows its members' colours, each as long as the member lasts. A break inside a group does
   not split the card; the head then names the longest stretch.
 - **A note** is a quiet row on amber: its title, and its text cut after three lines. Where something is cut, a small
   double arrow at the row's edge shows the note in full, and cuts it again; which notes stand in full is remembered
   on the device, as folded groups are.
+- **A day's title**, where a workshop has several days, stands on a line of its own under the date (the date's line
+  is full where two days stand side by side); without one, a quiet "+ Title for this day" stands there. It heads the
+  day on the printouts, in the Markdown and in the guests' agenda too. A workshop of one day shows none, anywhere.
 - **The day strip** above the agenda shows the day to scale in the same colours, with the minutes per category below
   it as word and number. An overlap is drawn in the conflict colour.
 
