@@ -405,7 +405,8 @@ export class Ops {
       id: d.id,
       day: n,
       date: d.date,
-      title: d.title || undefined,
+      // as on the printouts and in agendaOf: a workshop of one day shows no day title
+      title: (s.days.length > 1 && d.title) || undefined,
       start: formatTime(d.startMin),
       end: d.endMin === null ? undefined : formatTime(d.endMin),
       computedEnd: formatTime(sched.end),

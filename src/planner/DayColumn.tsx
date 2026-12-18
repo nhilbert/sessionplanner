@@ -330,6 +330,7 @@ export function DayColumn({ day, index, count, ids, schedule, className, focused
             value={day.title ?? ''}
             display={day.title || t('planner.dayTitleAdd')}
             label={t('planner.dayTitle')}
+            hint={day.title || undefined}
             parse={(v) => v.trim().slice(0, 200)}
             onSave={(v) => onChange({ title: v as string })}
             className={cx('min-w-0 truncate', day.title ? 'text-[15px] font-semibold text-ink' : 'text-[13px] text-ink-3')}

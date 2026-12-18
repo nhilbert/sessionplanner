@@ -19,7 +19,7 @@ import { SLIDE_LAYOUTS } from '../src/domain/slideFormat.ts'
  * stdio (server/mcp-stdio.ts).
  */
 
-const INSTRUCTIONS = `Session Planner holds workshop agendas: a workshop has days (date, start, target end) and a parking lot; each day is an ordered list of items (block, break, marker, note), optionally under group headings. Start and end times are computed from the order and the durations, never typed: an item with a fixed start stays at that time, and the tool answers show gaps, overlaps and items that no longer fit.
+const INSTRUCTIONS = `Session Planner holds workshop agendas: a workshop has days (date, start, target end and, where there are several days, a short title of what the day is about) and a parking lot; each day is an ordered list of items (block, break, marker, note), optionally under group headings. Start and end times are computed from the order and the durations, never typed: an item with a fixed start stays at that time, and the tool answers show gaps, overlaps and items that no longer fit.
 - Read workshop_get before changing an agenda; it returns every day with computed times and warnings. Report the day's computed end after your changes.
 - Workshops, days, items, groups and library entries may be given by id or by title; days also by date or number (1 = first day). Clock times are HH:mm, durations are minutes.
 - Drafting from a brief: workshop_create, then item_create_many per day in order, with goal, method and lead where known. Use kind "break" for pauses, "marker" for points in time (arrival, end) and "note" for cues. Keep stretches without a break under 90 minutes.
@@ -34,8 +34,8 @@ const INSTRUCTIONS = `Session Planner holds workshop agendas: a workshop has day
 - Prefer small, reversible changes and say what you changed. Workshops cannot be deleted through these tools; archive instead.`
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD')
+const dayTitle = z.string().max(200).describe('What the day is about, in a few words ("Taking stock"), one line, shown under its date where the workshop has several days (a workshop of one day shows and returns none)')
 // Same rule as parseTime (src/domain/time.ts), spelled as a pattern so it shows in the tool's JSON schema.
-const dayTitle = z.string().max(200).describe('What the day is about, in a few words ("Taking stock"), shown under its date where the workshop has several days')
 const time = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, 'HH:mm')
 const kind = z.enum(['block', 'break', 'marker', 'note'])
 const color = z.enum(PALETTE)

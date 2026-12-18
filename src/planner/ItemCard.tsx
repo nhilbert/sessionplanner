@@ -153,6 +153,7 @@ export function Inline({
   inputClassName,
   label,
   disabled,
+  hint,
 }: {
   value: string
   display?: React.ReactNode
@@ -162,6 +163,8 @@ export function Inline({
   inputClassName?: string
   label: string
   disabled?: boolean
+  /** The tooltip of the text while it is not edited, where it should say more than the label: the value in full where the line cuts it. */
+  hint?: string
 }) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(value)
@@ -177,7 +180,7 @@ export function Inline({
       <span
         role="button"
         tabIndex={-1}
-        title={label}
+        title={hint ?? label}
         onClick={(e) => {
           // Shift/Ctrl/Cmd-click selects the card instead; dragging from here works as from anywhere on the card.
           if (e.shiftKey || e.metaKey || e.ctrlKey) return

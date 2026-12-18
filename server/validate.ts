@@ -13,6 +13,8 @@ export class BadRequest extends Error {}
 
 const id = z.string().min(1).max(64)
 const text = (max: number) => z.string().max(max)
+/** A day's title is one line: line breaks become spaces, the ends are trimmed, and nothing but blanks is no title. */
+const dayTitle = text(200).transform((s) => s.replace(/\s*[\r\n]+\s*/g, ' ').trim())
 const minutes = z.number().int().min(0).max(2 * 1440)
 const position = z.number().finite()
 // YYYY-MM-DD of a day that exists (no 2026-02-29, no 2026-99-99): a date that cannot be parsed would break shifting on duplicate.
@@ -64,7 +66,7 @@ const dayFields = z.strictObject({
   date: isoDate,
   startMin: minutes,
   endMin: minutes.nullable(),
-  title: text(200),
+  title: dayTitle,
 })
 
 const groupFields = z.strictObject({
@@ -121,7 +123,7 @@ const op = z.union([
   z.strictObject({ op: z.literal('set'), entity: z.literal('day'), id, fields: dayFields.partial() }),
   z.strictObject({ op: z.literal('set'), entity: z.literal('group'), id, fields: groupFields.partial() }),
   z.strictObject({ op: z.literal('set'), entity: z.literal('item'), id, fields: itemFields.partial() }),
-  z.strictObject({ op: z.literal('create'), entity: z.literal('day'), record: dayFields.extend({ id, workshopId: id, title: text(200).default('') }) }),
+  z.strictObject({ op: z.literal('create'), entity: z.literal('day'), record: dayFields.extend({ id, workshopId: id, title: dayTitle.default('') }) }),
   z.strictObject({ op: z.literal('create'), entity: z.literal('group'), record: groupFields.extend({ id, workshopId: id }) }),
   z.strictObject({ op: z.literal('create'), entity: z.literal('item'), record: itemFields.extend({ id, workshopId: id, slides: slides.default([]), worksheets: worksheets.default([]), readings: readings.default([]), printRules: printRules.default({}), groups: groupCount.default(1) }) }),
   z.strictObject({ op: z.literal('delete'), entity: z.enum(['day', 'group', 'item']), id }),
