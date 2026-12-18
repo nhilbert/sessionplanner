@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FolderOpen, Plus } from 'lucide-react'
+import { Coffee, Flag, FolderOpen, Plus, StickyNote } from 'lucide-react'
 import type { Category, Day, Group, Item } from '@/domain/types'
 import { type DaySchedule, formatDuration, formatTime, parseDuration } from '@/domain/time'
 import { formatDate } from '@/i18n'
@@ -193,58 +193,66 @@ export function AgendaList({
     // A step shows the chosen fields; a note is its text; a break or a marker is its title alone.
     const shown = item.kind === 'block' ? fields : item.kind === 'note' ? fields.filter((f) => f === 'description') : []
     const on = id === currentId
+    const duration = timed && (
+      <Field
+        value={String(item.duration)}
+        display={formatDuration(item.duration)}
+        parse={parseDuration}
+        label={t('item.duration')}
+        onSave={readOnly ? undefined : (v) => onEditItem(id, { duration: v as number })}
+        className="whitespace-nowrap text-[12px] text-ink-2 tnum"
+        inputClassName="w-14 text-[12px] tnum"
+      />
+    )
     return (
       <li
         key={id}
         data-entry={id}
         aria-current={on ? 'true' : undefined}
         onClick={() => onOpen(id)}
-        className={cx('flex cursor-pointer gap-3 border-b border-line py-2.5 pr-2 transition-colors', indent ? 'pl-5' : 'pl-1', on ? 'bg-accent-soft' : 'hover:bg-surface-2/60')}
+        className={cx('flex cursor-pointer gap-3 border-b border-line pr-2 transition-colors', item.kind === 'block' ? 'py-3' : 'py-1.5', indent ? 'pl-5' : 'pl-1', on ? 'bg-accent-soft' : item.kind === 'break' ? 'bg-surface-2/50 hover:bg-surface-2' : 'hover:bg-surface-2/60')}
       >
-        <span className={cx('w-11 shrink-0 pt-px text-[13px] tnum', quiet || item.kind === 'note' ? 'text-ink-2' : 'font-bold text-brand-ink')}>{slot ? formatTime(slot.start) : ''}</span>
+        <div className="w-[4.75rem] shrink-0">
+          <div className={cx('pt-px text-[13px] tnum', quiet || item.kind === 'note' ? 'text-ink-2' : 'font-bold text-brand-ink')}>{slot ? formatTime(slot.start) : ''}</div>
+          {item.kind === 'block' && duration}
+        </div>
         <span aria-hidden className="w-1 shrink-0 self-stretch rounded-full" style={{ background: item.kind === 'block' ? (colorVar(itemColor(item, categories)) ?? 'var(--line-2)') : 'transparent' }} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-3">
-            <div className={cx('min-w-0 flex-1 text-[14px]', quiet ? 'text-ink-2' : item.kind === 'note' ? 'font-medium italic' : 'font-semibold')}>
+        {/* Wide enough, the fields stand side by side under the day's column heads; narrow, one below the other with their names. */}
+        <div className="min-w-0 flex-1 @3xl:grid @3xl:gap-x-5" style={{ gridTemplateColumns: columns }}>
+          {/* A break, a marker and a note are one quiet line with the sign they have on the timeline; a break's length follows its title. */}
+          <div className={cx('flex min-w-0 items-baseline gap-2 text-[14px]', item.kind === 'block' ? 'font-semibold' : 'text-ink-2', item.kind !== 'block' && '@3xl:col-span-full')}>
+            {item.kind === 'break' && <Coffee size={14} aria-hidden className="shrink-0 self-center" />}
+            {item.kind === 'marker' && <Flag size={14} aria-hidden className="shrink-0 self-center" />}
+            {item.kind === 'note' && <StickyNote size={13} aria-hidden className="shrink-0 self-center text-amber" />}
+            <div className={cx('min-w-0', item.kind === 'marker' && 'font-semibold text-ink')}>
               <Field value={item.title} empty={t(`kinds.${item.kind}`)} label={t('item.title')} max={MAX.title} onSave={save('title')} />
             </div>
-            {timed && (
-              <Field
-                value={String(item.duration)}
-                display={formatDuration(item.duration)}
-                parse={parseDuration}
-                label={t('item.duration')}
-                onSave={readOnly ? undefined : (v) => onEditItem(id, { duration: v as number })}
-                className="shrink-0 text-[13px] text-ink-2 tnum"
-                inputClassName="w-16 text-right text-[13px] tnum"
-              />
-            )}
+            {item.kind === 'break' && duration}
           </div>
-          {shown.map((f) =>
-            f === 'description' ? (
-              (item.description || !readOnly) && (
-                <div key={f} className="mt-0.5 text-[13px] leading-snug text-ink-2">
-                  <Field value={item.description} empty={t('agendaList.add', { field: t('item.description') })} label={t('item.description')} lines max={MAX.description} onSave={save('description')} inputClassName="text-[13px] leading-snug" />
+          {fields.map((f) => {
+            const has = shown.includes(f) && (item[f] || !readOnly)
+            // A column keeps its place in a row that has nothing for it; narrow, the line is left out.
+            if (!has) return item.kind === 'block' ? <div key={f} className="hidden @3xl:block" /> : null
+            return (
+              <div key={f} className={cx('mt-1 flex min-w-0 items-baseline gap-2 text-[13px] leading-snug', item.kind === 'block' ? '@3xl:mt-0 @3xl:pt-px' : '@3xl:col-span-full', f === 'description' && 'text-ink-2')}>
+                {f !== 'description' && <span className="w-16 shrink-0 text-[12px] text-ink-3 @3xl:hidden">{t(`item.${f}`)}</span>}
+                <div className="min-w-0 flex-1">
+                  <Field value={item[f]} empty={f === 'description' ? t('agendaList.add', { field: t('item.description') }) : '–'} label={t(`item.${f}`)} lines={f !== 'lead'} max={MAX[f]} onSave={save(f)} inputClassName="text-[13px] leading-snug" />
                 </div>
-              )
-            ) : (
-              (item[f] || !readOnly) && (
-                <div key={f} className="mt-1 flex items-baseline gap-2 text-[13px] leading-snug">
-                  <span className="w-16 shrink-0 text-[12px] text-ink-3">{t(`item.${f}`)}</span>
-                  <div className="min-w-0 flex-1">
-                    <Field value={item[f]} empty="–" label={t(`item.${f}`)} lines={f !== 'lead'} max={MAX[f]} onSave={save(f)} inputClassName="text-[13px] leading-snug" />
-                  </div>
-                </div>
-              )
-            ),
-          )}
+              </div>
+            )
+          })}
         </div>
       </li>
     )
   }
 
+  // The title's column and one for each chosen field; who leads needs the least room.
+  const WIDTH: Record<ListField, string> = { description: 'minmax(0, 1.5fr)', goal: 'minmax(0, 1.2fr)', method: 'minmax(0, 1.2fr)', lead: 'minmax(0, 0.6fr)' }
+  const columns = ['minmax(0, 1.4fr)', ...fields.map((f) => WIDTH[f])].join(' ')
+
   return (
-    <div className="mx-auto w-full max-w-[860px] p-4 md:p-8">
+    <div className={cx('mx-auto w-full p-4 md:p-8', fields.length > 2 ? 'max-w-[1280px]' : fields.length > 0 ? 'max-w-[1000px]' : 'max-w-[760px]')}>
       {days.map((d) => {
         const schedule = schedules[d.id]
         const ids = lists[d.id] ?? []
@@ -260,6 +268,18 @@ export function AgendaList({
                 {formatTime(d.startMin)}–{formatTime(schedule?.end ?? d.startMin)}
               </span>
             </h2>
+            {fields.length > 0 && ids.length > 0 && (
+              <div aria-hidden className="hidden gap-3 border-b border-line py-1.5 pl-1 pr-2 text-[12px] font-semibold text-ink-3 @3xl:flex">
+                <span className="w-[4.75rem] shrink-0" />
+                <span className="w-1 shrink-0" />
+                <div className="grid min-w-0 flex-1 gap-x-5" style={{ gridTemplateColumns: columns }}>
+                  <span>{t('item.title')}</span>
+                  {fields.map((f) => (
+                    <span key={f}>{t(`item.${f}`)}</span>
+                  ))}
+                </div>
+              </div>
+            )}
             <ul>
               {ids.map((id) =>
                 groups[id] ? (

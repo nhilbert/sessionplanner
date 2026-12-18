@@ -41,6 +41,7 @@ import { VARIANT_LABEL } from '@/print/options'
 import { hasWorkshopSharing, workshopToolFor } from '@/features'
 import { cx, IconButton, Modal } from '@/components/ui'
 import Menu, { type MenuItem } from '@/components/Menu'
+import { LIST_FIELDS, type ListField } from './listFields'
 import { useDeckExport } from '@/slides/useDeckExport'
 import { TextField } from './fields'
 import { AccessPanel, deleteWorkshop, DuplicateDialog } from './panels'
@@ -72,6 +73,9 @@ interface Props {
   /** The agenda as the timeline or as the list (src/planner/AgendaList.tsx). */
   layout: 'timeline' | 'list'
   onLayout: (layout: 'timeline' | 'list') => void
+  /** The fields the list shows, and the switch of one of them. */
+  listFields: ListField[]
+  onListField: (field: ListField) => void
   onAddDay: () => void
   /** Phones: the sidebar as a full screen. */
   onOpenSidebar: () => void
@@ -105,7 +109,7 @@ export default function WorkshopHeader(p: Props) {
   }
 
   // ---- the groups of actions, shared by the desktop's menus and the phone's one menu ------------------------------
-  // The timeline's own choices (descriptions, zoom) show only with the timeline; the list has its fields above itself.
+  // Each view has its own choices below the switch: descriptions and zoom for the timeline, the fields to show for the list.
   const view: MenuItem[] = [
     { label: t('planner.viewTimeline'), icon: <GanttChart size={14} />, checked: p.layout === 'timeline', onSelect: () => p.onLayout('timeline') },
     { label: t('planner.viewList'), icon: <List size={14} />, checked: p.layout === 'list', onSelect: () => p.onLayout('list') },
@@ -116,7 +120,7 @@ export default function WorkshopHeader(p: Props) {
           { label: t('planner.zoomM'), icon: <Rows3 size={14} />, checked: p.zoom === 'm', onSelect: () => p.onZoom('m') },
           { label: t('planner.zoomL'), icon: <Rows2 size={14} />, checked: p.zoom === 'l', onSelect: () => p.onZoom('l') },
         ]
-      : []),
+      : LIST_FIELDS.map((f, i): MenuItem => ({ label: t(`item.${f}`), checked: p.listFields.includes(f), heading: i === 0 ? t('planner.listFields') : undefined, keepOpen: true, onSelect: () => p.onListField(f) }))),
   ]
   const output: MenuItem[] = [
     // The headings say what the two halves are for: who looks for the way to print or to a PDF finds it named here.
