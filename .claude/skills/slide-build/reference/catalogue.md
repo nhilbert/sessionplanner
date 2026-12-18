@@ -44,7 +44,7 @@ Common classes:
 | [`cards`](#cards) | two to five parallel points with heading and text, optional picture, number or short list | in one row (two to five cards) a heading and three to five lines each; in two rows (up to six cards in three columns, eight in four) four lines each in three columns, three in four |
 | [`split`](#split) | text beside a picture or diagram; a definition with an illustration | the text column holds about 12 lines, or a lead and up to seven points; the figure takes the other column |
 | [`figure`](#figure) | one large picture with a caption | one picture and a caption of one line |
-| [`exercise`](#exercise) | an exercise: the task, its steps, optionally the facts | a lead of one or two lines, up to eight one-line steps or five of two lines, and the facts panel with three or four entries |
+| [`exercise`](#exercise) | an exercise: the task, its steps, optionally the facts | with a title and a lead of one line each: up to eight one-line steps or five of two lines, and the facts panel with three or four entries; every further line of the title or the lead takes the room of one step |
 | [`steps`](#steps) | a sequence or process, three to five steps | three to five steps with headings of one or two words; even in five columns about five short lines each |
 | [`matrix`](#matrix) | a 2 × 2 with axis labels | four cells with a heading and up to four lines each; axis labels of one to three words |
 | [`acronym`](#acronym) | letters and their meaning (GROW, VUCA, SCAMPER) | up to six letters, seven with .compact, with one bold word and one short line each |
@@ -268,7 +268,7 @@ Common classes:
 - **Use:** an exercise: the task, its steps, optionally the facts
 - **Structure:** `header > h2 (span.tag + title) + p.lead (the question or goal), then div.exercise > ol.steps + aside.facts? > dl > dt + dd (Dauer, Format, Material)`
 - **Options:** the facts panel only with values the plan gives; without it the steps take the width
-- **Fits:** a lead of one or two lines, up to eight one-line steps or five of two lines, and the facts panel with three or four entries
+- **Fits:** with a title and a lead of one line each: up to eight one-line steps or five of two lines, and the facts panel with three or four entries; every further line of the title or the lead takes the room of one step
 
 ```html
 <section class="slide exercise">

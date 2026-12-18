@@ -143,7 +143,7 @@ export const SLIDE_LAYOUTS: SlideLayoutDoc[] = [
     use: 'an exercise: the task, its steps, optionally the facts',
     structure: 'header > h2 (span.tag + title) + p.lead (the question or goal), then div.exercise > ol.steps + aside.facts? > dl > dt + dd (Dauer, Format, Material)',
     options: 'the facts panel only with values the plan gives; without it the steps take the width',
-    fits: 'a lead of one or two lines, up to eight one-line steps or five of two lines, and the facts panel with three or four entries',
+    fits: 'with a title and a lead of one line each: up to eight one-line steps or five of two lines, and the facts panel with three or four entries; every further line of the title or the lead takes the room of one step',
     example: '<section class="slide exercise"><header><h2><span class="tag">Übung</span> Feedback in Dreiergruppen</h2><p class="lead">Jede Person gibt einmal Feedback, bekommt einmal Feedback und beobachtet einmal</p></header><div class="exercise"><ol class="steps"><li>Beobachtung schildern, ohne zu bewerten</li><li>Wirkung auf mich benennen</li><li>Wunsch für das nächste Mal</li></ol><aside class="facts"><dl><dt>Dauer</dt><dd>30 Minuten</dd><dt>Format</dt><dd>Dreiergruppen</dd><dt>Material</dt><dd>Beobachtungsbogen</dd></dl></aside></div></section>',
   },
   {

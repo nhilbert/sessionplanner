@@ -9,7 +9,9 @@ import { type RefObject, useLayoutEffect, useRef } from 'react'
  *  - a line below the content area (the slide's box less its bottom padding) or above the slide's top edge; a line
  *    counts as high as its line height, not as its glyphs' box, which hangs below the line in tightly set display type,
  *  - a line outside an ancestor that clips its overflow (rows cut at the end of a list, a row cut to two lines),
- *  - and, as before, anything that makes the slide's box scroll (past the right or the bottom edge).
+ *  - and a block of the content that reaches past the slide's right or bottom edge (a picture, a table). The slide's
+ *    own scroll size is not asked: a theme's decoration that runs off the edge on purpose (a shape drawn with
+ *    ::before below the bottom edge) makes the box scroll on every such slide and is not content.
  *
  * The footer and whatever a layout or a theme places by hand (position: absolute, a diagram's SVG) stand where they
  * are put and are not content that flows, so they are left out; scripts/slides/check.py draws the same line.
@@ -18,7 +20,6 @@ import { type RefObject, useLayoutEffect, useRef } from 'react'
 export function slideOverflows(slide: HTMLElement): boolean {
   const box = slide.getBoundingClientRect()
   if (!box.width || !slide.offsetWidth) return false
-  if (slide.scrollHeight > slide.clientHeight + 2 || slide.scrollWidth > slide.clientWidth + 2) return true
   const k = box.width / slide.offsetWidth
   const slack = 2 * k
   const floor = box.bottom - parseFloat(getComputedStyle(slide).paddingBottom || '0') * k
@@ -37,6 +38,13 @@ export function slideOverflows(slide: HTMLElement): boolean {
     }
     known.set(el, out)
     return out
+  }
+  // blocks past the right or the bottom edge; what stands inside a clipping block is that block's to show
+  for (const el of slide.querySelectorAll('*')) {
+    const clips = clipsOf(el)
+    if (!clips || (el.parentElement && el.parentElement !== slide && clipsOf(el.parentElement)?.length)) continue
+    const r = el.getBoundingClientRect()
+    if (r.width && r.height && (r.bottom > box.bottom + slack || r.right > box.right + slack)) return true
   }
   const heights = new Map<Element, number>()
   /** The line height of an element's text as rendered, 0 where the browser says "normal". */
