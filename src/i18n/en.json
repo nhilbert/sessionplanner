@@ -149,6 +149,9 @@
     "keys": "Click an item for details, its title, time or length to edit it there · drag to move · Shift+click to select several · Ctrl+Z undo · by keyboard: Enter opens the details, Space moves",
     "touchKeys": "Tap an item for details, its time or length to change it there · press and hold to drag · the round button at the lower right adds in between",
     "actions": "More actions",
+    "viewTimeline": "Timeline",
+    "viewList": "List",
+    "listFields": "Show in the list",
     "zoomS": "View: compact",
     "zoomM": "View: normal",
     "zoomL": "View: large",
@@ -167,6 +170,13 @@
     "allDays": "All days",
     "focusDay": "Show this day only",
     "days": "Days"
+  },
+  "agendaList": {
+    "day": "Day {{n}}",
+    "add": "+ {{field}}",
+    "addStep": "Add unit",
+    "emptyDay": "Nothing on this day yet.",
+    "keys": "Click a text to change it there · Enter saves, Esc discards, Tab goes to the next field · click beside it for the details · to drag order and times: the timeline"
   },
   "kinds": {
     "block": "Block",

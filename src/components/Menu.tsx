@@ -17,6 +17,8 @@ export interface MenuItem {
   /** A short second line: what the choice gives (an editable PowerPoint, a PDF as seen here). */
   hint?: string
   disabled?: boolean
+  /** The menu stays open after this choice: one of several switches that are set together (the fields of a list). */
+  keepOpen?: boolean
   onSelect: () => void
 }
 
@@ -108,7 +110,7 @@ export default function Menu({
   /** The floating dropdown hangs on the page; its events still reach this menu, which keeps them from what it sits on. */
   const dropdown = (node: ReactNode) => (float ? createPortal(node, document.body) : node)
   const pick = (it: MenuItem) => {
-    setOpen(false)
+    if (!it.keepOpen) setOpen(false)
     it.onSelect()
   }
   return (
