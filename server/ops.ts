@@ -405,6 +405,8 @@ export class Ops {
       id: d.id,
       day: n,
       date: d.date,
+      // as on the printouts and in agendaOf: a workshop of one day shows no day title
+      title: (s.days.length > 1 && d.title) || undefined,
       start: formatTime(d.startMin),
       end: d.endMin === null ? undefined : formatTime(d.endMin),
       computedEnd: formatTime(sched.end),
@@ -510,7 +512,7 @@ export class Ops {
     if (Object.keys(dayFields).length) ops.push({ op: 'set', entity: 'day', id: state.days[0].id, fields: dayFields })
     const count = Math.min(Math.max(1, Math.round(input.days ?? 1)), 14)
     for (let n = 1; n < count; n++) {
-      ops.push({ op: 'create', entity: 'day', record: { id: newId(), workshopId: id, position: n + 1, date: addDays(first, n), startMin: start ?? state.days[0].startMin, endMin: end === undefined ? state.days[0].endMin : end } })
+      ops.push({ op: 'create', entity: 'day', record: { id: newId(), workshopId: id, position: n + 1, date: addDays(first, n), startMin: start ?? state.days[0].startMin, endMin: end === undefined ? state.days[0].endMin : end, title: '' } })
     }
     try {
       this.apply(id, ops)
@@ -554,7 +556,7 @@ export class Ops {
 
   // ---------- days ----------
 
-  dayAdd(ref: string, input: { date: string; start?: string; end?: string | null; at?: number }) {
+  dayAdd(ref: string, input: { date: string; title?: string; start?: string; end?: string | null; at?: number }) {
     checkDate(input.date, 'date')
     const s = this.state(ref)
     const settings = this.repo.getSettings()
@@ -564,18 +566,19 @@ export class Ops {
     const ops: Op[] = placed.filter((p) => p.id !== id).map((p) => ({ op: 'set', entity: 'day', id: p.id, fields: { position: p.position } }))
     const start = minutes(input.start, 'start') ?? days[0]?.startMin ?? settings.dayStart
     const end = input.end === undefined ? (days[0]?.endMin ?? settings.dayEnd) : (minutes(input.end, 'end') ?? null)
-    ops.push({ op: 'create', entity: 'day', record: { id, workshopId: s.workshop.id, position: placed.find((p) => p.id === id)!.position, date: input.date, startMin: start, endMin: end } })
+    ops.push({ op: 'create', entity: 'day', record: { id, workshopId: s.workshop.id, position: placed.find((p) => p.id === id)!.position, date: input.date, startMin: start, endMin: end, title: (input.title ?? '').trim() } })
     this.apply(s.workshop.id, ops)
     return this.workshopView(this.repo.loadWorkshop(s.workshop.id)!)
   }
 
-  dayUpdate(ref: string, dayRef: DayRef, input: { date?: string; start?: string; end?: string | null }) {
+  dayUpdate(ref: string, dayRef: DayRef, input: { date?: string; title?: string | null; start?: string; end?: string | null }) {
     checkDate(input.date, 'date')
     const s = this.state(ref)
     const day = this.day(s, dayRef)
     if (!day) throw new BadRequest('give the day to change')
     const fields = compact({ date: input.date, startMin: minutes(input.start, 'start') ?? undefined }) as Record<string, unknown>
     if (input.end !== undefined) fields.endMin = minutes(input.end, 'end')
+    if (input.title !== undefined) fields.title = (input.title ?? '').trim()
     this.apply(s.workshop.id, Object.keys(fields).length ? [{ op: 'set', entity: 'day', id: day.id, fields }] : [])
     const after = this.repo.loadWorkshop(s.workshop.id)!
     return this.dayView(after, after.days.find((d) => d.id === day.id)!, sortedDays(after.days).findIndex((d) => d.id === day.id) + 1, this.repo.getSettings().categories)

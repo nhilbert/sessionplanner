@@ -188,8 +188,8 @@ Conventions:
 
 | Tool | Kind | Parameters | What it does |
 |---|---|---|---|
-| `day_add` | write | `workshop`, `date`, `start`, `end`, `at` | Adds a day (times default to the first day's). |
-| `day_update` | destructive | `workshop`, `day`, `date`, `start`, `end` (null = open end) | Changes a day; items keep their order, times recompute. |
+| `day_add` | write | `workshop`, `date`, `title`, `start`, `end`, `at` | Adds a day (times default to the first day's); `title` says in a few words what the day is about. |
+| `day_update` | destructive | `workshop`, `day`, `date`, `title` (null clears), `start`, `end` (null = open end) | Changes a day; items keep their order, times recompute. |
 | `day_remove` | destructive | `workshop`, `day` | Removes a day; its items and groups go to the parking lot. |
 
 ### Items

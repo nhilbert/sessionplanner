@@ -293,7 +293,7 @@ interface DayProps {
   focused?: boolean
   onFocus?: () => void
   onAdd: (kind: ItemKind | 'group') => void
-  onChange: (fields: Partial<Pick<Day, 'date' | 'startMin' | 'endMin'>>) => void
+  onChange: (fields: Partial<Pick<Day, 'date' | 'startMin' | 'endMin' | 'title'>>) => void
   onDelete: () => void
 }
 
@@ -324,6 +324,19 @@ export function DayColumn({ day, index, count, ids, schedule, className, focused
             )}
           </div>
         </div>
+        {/* What the day is about, where a workshop has several days: a line of its own under the date, as the date's line is full where two days stand side by side. */}
+        {count > 1 && <div className="-mt-1 flex min-w-0">
+          <Inline
+            value={day.title ?? ''}
+            display={day.title || t('planner.dayTitleAdd')}
+            label={t('planner.dayTitle')}
+            hint={day.title || undefined}
+            parse={(v) => v.trim().slice(0, 200)}
+            onSave={(v) => onChange({ title: v as string })}
+            className={cx('min-w-0 truncate', day.title ? 'text-[15px] font-semibold text-ink' : 'text-[13px] text-ink-3')}
+            inputClassName="w-full text-[15px] font-semibold"
+          />
+        </div>}
         <DaySummary schedule={schedule} endMin={day.endMin} />
         <DayStrip dayId={day.id} start={day.startMin} target={day.endMin} schedule={schedule} ctx={ctx} />
       </header>

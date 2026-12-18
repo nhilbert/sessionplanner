@@ -220,7 +220,7 @@ export default function PlannerPage() {
       {
         op: 'create',
         entity: 'day',
-        record: { id: newId(), workshopId: data.workshop.id, position: positionAtEnd(days), date, startMin: last?.startMin ?? settings.dayStart, endMin: last ? last.endMin : settings.dayEnd },
+        record: { id: newId(), workshopId: data.workshop.id, position: positionAtEnd(days), date, startMin: last?.startMin ?? settings.dayStart, endMin: last ? last.endMin : settings.dayEnd, title: '' },
       },
     ])
   }

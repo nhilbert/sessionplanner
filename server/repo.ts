@@ -35,6 +35,7 @@ const DAY_COLS: Columns = {
   date: ['date', 'text'],
   startMin: ['start_min', 'num'],
   endMin: ['end_min', 'num'],
+  title: ['title', 'text'],
 }
 const GROUP_COLS: Columns = {
   dayId: ['day_id', 'text'],
@@ -100,6 +101,7 @@ const toDay = (r: Row): Day => ({
   date: r.date as string,
   startMin: r.start_min as number,
   endMin: (r.end_min as number | null) ?? null,
+  title: (r.title as string | null) ?? '',
 })
 
 const toGroup = (r: Row): Group => ({

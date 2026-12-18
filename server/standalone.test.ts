@@ -179,6 +179,14 @@ describe('the agenda and the outline', () => {
     expect(d.rows[0].description).toBe('Kurz erklärt')
   })
 
+  it('name a day by its title only where the workshop has several days', () => {
+    const { repo, id, day } = setup()
+    repo.applyOps(id, [{ op: 'set', entity: 'day', id: day, fields: { title: 'Bestandsaufnahme' } }])
+    expect(agendaOf(repo.loadWorkshop(id)!)[0].title).toBeUndefined()
+    repo.applyOps(id, [{ op: 'create', entity: 'day', record: { id: 'd2', workshopId: id, position: 2, date: '2026-11-11', startMin: 540, endMin: null, title: '' } }])
+    expect(agendaOf(repo.loadWorkshop(id)!).map((d) => d.title)).toEqual(['Bestandsaufnahme', undefined])
+  })
+
   it('never carry notes, lead, method, material or members; goals only in the agenda', () => {
     const { src, id } = setup()
     const o = outlineOf(src, id)!

@@ -6,7 +6,7 @@ import { openDb } from './db.ts'
 import { Repo } from './repo.ts'
 import { Hub } from './hub.ts'
 import { MAX_BATCH_ITEMS, Ops } from './ops.ts'
-import { BadRequest } from './validate.ts'
+import { BadRequest, validateOps } from './validate.ts'
 import { StorageBudget } from './budget.ts'
 import { emptyTrash } from './files.ts'
 import { TRASH_DAYS } from '../src/domain/types.ts'
@@ -94,6 +94,17 @@ describe('workshops and days', () => {
     const changed = ops.dayUpdate(id, '2026-11-11', { end: null, start: '08:30' })
     expect(changed).toMatchObject({ date: '2026-11-11', start: '08:30' })
     expect(changed.end).toBeUndefined()
+    // a day's title: set, shown with the day, and cleared again
+    expect(changed.title).toBeUndefined()
+    expect(ops.dayUpdate(id, '2026-11-11', { title: '  Vorhaben  ' }).title).toBe('Vorhaben')
+    expect(ops.workshopGet(id).days?.map((d) => d.title)).toEqual([undefined, undefined, 'Vorhaben'])
+    expect(ops.dayUpdate(id, '2026-11-11', { title: null }).title).toBeUndefined()
+    // one line: line breaks become spaces, nothing but blanks is no title, and 200 characters are the limit
+    expect(ops.dayUpdate(id, '2026-11-11', { title: ' Vorhaben\r\n  und Termine ' }).title).toBe('Vorhaben und Termine')
+    expect(ops.dayUpdate(id, '2026-11-11', { title: ' \n ' }).title).toBeUndefined()
+    expect(() => ops.dayUpdate(id, '2026-11-11', { title: 'x'.repeat(201) })).toThrow()
+    expect(ops.dayAdd(id, { date: '2026-11-12', title: 'Abschluss' }).days?.at(-1)?.title).toBe('Abschluss')
+    ops.dayRemove(id, '2026-11-12')
     const removed = ops.dayRemove(id, 2)
     expect(removed).toEqual({ removed: '2026-11-10', parkedItems: 5, days: ['2026-11-09', '2026-11-11'] })
     expect(ops.workshopGet(id).parkingLot?.map((e) => ('title' in e ? e.title : ''))).toEqual(['Ankommen', 'Begrüßung', 'Erwartungen', 'Pause', 'Rollen'])
@@ -644,5 +655,20 @@ describe('worksheets and print rules (docs/worksheets.md)', () => {
     // groups are a step's, not content: a library item from the agent refuses them quietly by leaving them out
     expect(ops.itemUpdate(id, 'Rollen', { groups: 4 })).toBeTruthy()
     expect(repo.loadWorkshop(id)!.items.find((i) => i.title === 'Rollen')!.groups).toBe(4)
+  })
+})
+
+describe("a day's title on its way in", () => {
+  const day = { id: 'd9', workshopId: 'w', position: 2, date: '2026-11-12', startMin: 540, endMin: null }
+  it('is empty for a day created by a window from before it', () => {
+    const [op] = validateOps({ clientId: 'c', ops: [{ op: 'create', entity: 'day', record: day }] }).ops
+    expect(op).toMatchObject({ record: { title: '' } })
+  })
+  it('is one trimmed line of at most 200 characters, whoever sends it', () => {
+    const set = (title: string) => validateOps({ clientId: 'c', ops: [{ op: 'set', entity: 'day', id: 'd9', fields: { title } }] }).ops[0]
+    expect(set('  Tag\nder Themen \t')).toMatchObject({ fields: { title: 'Tag der Themen' } })
+    expect(set('   ')).toMatchObject({ fields: { title: '' } })
+    expect(() => set('x'.repeat(201))).toThrow(BadRequest)
+    expect(validateOps({ clientId: 'c', ops: [{ op: 'create', entity: 'day', record: { ...day, title: ' A\r\nB ' } }] }).ops[0]).toMatchObject({ record: { title: 'A B' } })
   })
 })

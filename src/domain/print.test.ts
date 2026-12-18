@@ -47,7 +47,7 @@ const state: WorkshopState = {
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-02T00:00:00Z',
   },
-  days: [{ id: 'd1', workshopId: 'w', position: 1, date: '2026-11-10', startMin: 540, endMin: 720 }],
+  days: [{ id: 'd1', workshopId: 'w', position: 1, date: '2026-11-10', startMin: 540, endMin: 720, title: '' }],
   groups: [{ id: 'g1', workshopId: 'w', dayId: 'd1', position: 2, title: 'Arrival' }],
   items: [
     item('arrive', { kind: 'marker', title: 'Doors open', position: 1 }),
@@ -147,6 +147,15 @@ describe('workshopMarkdown', () => {
     expect(md).toContain('*15 min free*\n\n### 10:00–11:00 · Lunch (1 h)')
     expect(md).toContain('**09:00 · Doors open**')
     expect(md).not.toContain('Packing list')
+  })
+
+  it('names a day by its title after the date, where there are several days', () => {
+    const titled = { ...state, days: state.days.map((d) => ({ ...d, title: 'Taking stock' })) }
+    expect(workshopMarkdown(titled, 'agenda', PRINT_DEFAULTS.agenda, labels, date)).not.toContain('Taking stock')
+    const two = { ...titled, days: [...titled.days, { ...titled.days[0], id: 'd2', position: 2, date: '2026-11-11', title: '' }] }
+    const md = workshopMarkdown(two, 'agenda', PRINT_DEFAULTS.agenda, labels, date)
+    expect(md).toContain('· Tuesday 2026-11-10 · Taking stock · 09:00–')
+    expect(md).toContain('· Tuesday 2026-11-11 · 09:00–')
   })
   it('renders the client agenda as a table without internal fields, pipes escaped', () => {
     const md = workshopMarkdown(state, 'agenda', PRINT_DEFAULTS.agenda, labels, date)
