@@ -176,7 +176,7 @@
     "add": "+ {{field}}",
     "addStep": "Add unit",
     "emptyDay": "Nothing on this day yet.",
-    "keys": "Click a text to change it there · Enter saves, Esc discards, Tab goes to the next field · click beside it for the details · to drag order and times: the timeline"
+    "keys": "Click a text to change it there · Enter saves, Esc discards, Tab goes to the next field · click beside it or Alt+Enter for the details · to drag order and times: the timeline"
   },
   "kinds": {
     "block": "Block",

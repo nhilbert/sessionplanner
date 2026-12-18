@@ -15,7 +15,9 @@ const MAX: Record<'title' | ListField, number> = { title: 300, description: 5000
 /**
  * Text of the list that turns into a field on click, or when the keyboard reaches it: Enter or leaving saves, Escape
  * cancels, and Tab goes on to the next one. Several lines take Shift+Enter. Only what was typed is saved: if another
- * window changes the value meanwhile, leaving without typing keeps theirs.
+ * window changes the value meanwhile, leaving without typing keeps theirs. After Enter or Escape the keyboard stays on
+ * the text, closed, so the next Tab goes on from here (not back into the same field); Enter, Space or F2 opens it
+ * again, and Alt+Enter, open or closed, opens the details of its row.
  */
 function Field({
   value,
@@ -26,6 +28,7 @@ function Field({
   max,
   parse,
   onSave,
+  onDetails,
   className,
   inputClassName,
 }: {
@@ -41,6 +44,8 @@ function Field({
   parse?: (v: string) => unknown | undefined
   /** Without it the text is only shown (the offline copy). */
   onSave?: (v: unknown) => void
+  /** Opens the details of the row the text stands in (Alt+Enter): the way there without a mouse. */
+  onDetails?: () => void
   className?: string
   inputClassName?: string
 }) {
@@ -49,9 +54,20 @@ function Field({
   const done = useRef(false)
   const original = useRef(value)
   const area = useRef<HTMLTextAreaElement>(null)
+  const closed = useRef<HTMLSpanElement>(null)
+  /** Closed by Enter or Escape: the focus goes back to the text, and that focus does not open the field again. */
+  const stay = useRef(false)
+  const ours = useRef(false)
   useEffect(() => {
     if (!editing) setText(value)
   }, [value, editing])
+  useEffect(() => {
+    if (editing || !stay.current) return
+    stay.current = false
+    ours.current = true
+    closed.current?.focus()
+    ours.current = false
+  }, [editing])
   // The field is as high as its text, so nothing scrolls inside a row.
   useLayoutEffect(() => {
     const el = area.current
@@ -71,6 +87,7 @@ function Field({
   if (!editing)
     return (
       <span
+        ref={closed}
         role="button"
         tabIndex={0}
         title={label}
@@ -81,20 +98,44 @@ function Field({
         }}
         // Reached with Tab, the field opens at once: so the keyboard goes from field to field, typing all the way.
         onFocus={(e) => {
-          if (e.currentTarget.matches(':focus-visible')) begin()
+          if (!ours.current && e.currentTarget.matches(':focus-visible')) begin()
         }}
-        className={cx('cursor-text rounded px-1 -mx-1 underline decoration-transparent decoration-dotted underline-offset-2 outline-none hover:bg-ink/5 hover:decoration-current', lines && 'whitespace-pre-line', !shown && 'text-ink-3', className)}
+        // Closed with the keyboard on it (after Enter or Escape): the keys of a button open it again.
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && e.altKey) {
+            if (!onDetails) return
+            e.preventDefault()
+            onDetails()
+          } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'F2') {
+            e.preventDefault()
+            begin()
+          }
+        }}
+        className={cx('cursor-text rounded px-1 -mx-1 underline decoration-transparent decoration-dotted underline-offset-2 hover:bg-ink/5 hover:decoration-current', lines && 'whitespace-pre-line', !shown && 'text-ink-3', className)}
       >
         {shown || empty}
       </span>
     )
-  const finish = (save: boolean) => {
+  const finish = (save: boolean, keep = false) => {
     if (done.current) return
     done.current = true
+    stay.current = keep
     setEditing(false)
     if (!save || text === original.current) return
     const parsed = parse ? parse(text) : text.trim()
     if (parsed !== undefined) onSave(parsed)
+  }
+  const keys = (e: React.KeyboardEvent) => {
+    e.stopPropagation()
+    if (e.key === 'Enter' && e.altKey) {
+      if (!onDetails) return
+      e.preventDefault()
+      finish(true, true)
+      onDetails()
+    } else if (e.key === 'Enter' && !(lines && e.shiftKey)) {
+      e.preventDefault()
+      finish(true, true)
+    } else if (e.key === 'Escape') finish(false, true)
   }
   const shared = {
     autoFocus: true,
@@ -113,14 +154,7 @@ function Field({
         rows={1}
         onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          e.stopPropagation()
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault()
-            finish(true)
-          }
-          if (e.key === 'Escape') finish(false)
-        }}
+        onKeyDown={keys}
         className={cx(shared.className, 'resize-none overflow-hidden')}
       />
     )
@@ -129,11 +163,7 @@ function Field({
       {...shared}
       onFocus={(e) => e.target.select()}
       onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        e.stopPropagation()
-        if (e.key === 'Enter') finish(true)
-        if (e.key === 'Escape') finish(false)
-      }}
+      onKeyDown={keys}
     />
   )
 }
@@ -193,6 +223,7 @@ export function AgendaList({
     // A step shows the chosen fields; a note is its text; a break or a marker is its title alone.
     const shown = item.kind === 'block' ? fields : item.kind === 'note' ? fields.filter((f) => f === 'description') : []
     const on = id === currentId
+    const details = () => onOpen(id)
     const duration = timed && (
       <Field
         value={String(item.duration)}
@@ -200,6 +231,7 @@ export function AgendaList({
         parse={parseDuration}
         label={t('item.duration')}
         onSave={readOnly ? undefined : (v) => onEditItem(id, { duration: v as number })}
+        onDetails={details}
         className="whitespace-nowrap text-[12px] text-ink-2 tnum"
         inputClassName="w-14 text-[12px] tnum"
       />
@@ -209,23 +241,30 @@ export function AgendaList({
         key={id}
         data-entry={id}
         aria-current={on ? 'true' : undefined}
-        onClick={() => onOpen(id)}
-        className={cx('flex cursor-pointer gap-3 border-b border-line pr-2 transition-colors', item.kind === 'block' ? 'py-3' : 'py-1.5', indent ? 'pl-5' : 'pl-1', on ? 'bg-accent-soft' : item.kind === 'break' ? 'bg-surface-2/50 hover:bg-surface-2' : 'hover:bg-surface-2/60')}
+        onClick={details}
+        // Where the texts are fields, Alt+Enter in one of them opens the details, so the row is no stop on the way from
+        // field to field. Where they are only shown (the offline copy), the row itself takes the keyboard, as on the timeline.
+        tabIndex={readOnly ? 0 : undefined}
+        aria-keyshortcuts={readOnly ? undefined : 'Alt+Enter'}
+        onKeyDown={readOnly ? (e) => e.key === 'Enter' && e.target === e.currentTarget && details() : undefined}
+        // Where the agenda's column is very narrow (both sidebars open in a small window), the time stands above the
+        // text instead of beside it, so the text keeps a width it can be read at; the rail runs along both.
+        className={cx('grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-line pr-2 transition-colors @xs:grid-cols-[4.75rem_auto_minmax(0,1fr)]', item.kind === 'block' ? 'py-3' : 'py-1.5', indent ? 'pl-5' : 'pl-1', on ? 'bg-accent-soft' : item.kind === 'break' ? 'bg-surface-2/50 hover:bg-surface-2' : 'hover:bg-surface-2/60')}
       >
-        <div className="w-[4.75rem] shrink-0">
+        <div className="col-start-2 row-start-1 flex items-baseline gap-2 @xs:col-start-1 @xs:block">
           <div className={cx('pt-px text-[13px] tnum', quiet || item.kind === 'note' ? 'text-ink-2' : 'font-bold text-brand-ink')}>{slot ? formatTime(slot.start) : ''}</div>
           {item.kind === 'block' && duration}
         </div>
-        <span aria-hidden className="w-1 shrink-0 self-stretch rounded-full" style={{ background: item.kind === 'block' ? (colorVar(itemColor(item, categories)) ?? 'var(--line-2)') : 'transparent' }} />
+        <span aria-hidden className="col-start-1 row-span-2 row-start-1 w-1 rounded-full @xs:col-start-2 @xs:row-span-1" style={{ background: item.kind === 'block' ? (colorVar(itemColor(item, categories)) ?? 'var(--line-2)') : 'transparent' }} />
         {/* Wide enough, the fields stand side by side under the day's column heads; narrow, one below the other with their names. */}
-        <div className="min-w-0 flex-1 @3xl:grid @3xl:gap-x-5" style={{ gridTemplateColumns: columns }}>
+        <div className="col-start-2 row-start-2 min-w-0 [overflow-wrap:anywhere] @xs:col-start-3 @xs:row-start-1 @3xl:grid @3xl:gap-x-5" style={{ gridTemplateColumns: columns }}>
           {/* A break, a marker and a note are one quiet line with the sign they have on the timeline; a break's length follows its title. */}
           <div className={cx('flex min-w-0 items-baseline gap-2 text-[14px]', item.kind === 'block' ? 'font-semibold' : 'text-ink-2', item.kind !== 'block' && '@3xl:col-span-full')}>
             {item.kind === 'break' && <Coffee size={14} aria-hidden className="shrink-0 self-center" />}
             {item.kind === 'marker' && <Flag size={14} aria-hidden className="shrink-0 self-center" />}
             {item.kind === 'note' && <StickyNote size={13} aria-hidden className="shrink-0 self-center text-amber" />}
             <div className={cx('min-w-0', item.kind === 'marker' && 'font-semibold text-ink')}>
-              <Field value={item.title} empty={t(`kinds.${item.kind}`)} label={t('item.title')} max={MAX.title} onSave={save('title')} />
+              <Field value={item.title} empty={t(`kinds.${item.kind}`)} label={t('item.title')} max={MAX.title} onSave={save('title')} onDetails={details} />
             </div>
             {item.kind === 'break' && duration}
           </div>
@@ -237,7 +276,7 @@ export function AgendaList({
               <div key={f} className={cx('mt-1 flex min-w-0 items-baseline gap-2 text-[13px] leading-snug', item.kind === 'block' ? '@3xl:mt-0 @3xl:pt-px' : '@3xl:col-span-full', f === 'description' && 'text-ink-2')}>
                 {f !== 'description' && <span className="w-16 shrink-0 text-[12px] text-ink-3 @3xl:hidden">{t(`item.${f}`)}</span>}
                 <div className="min-w-0 flex-1">
-                  <Field value={item[f]} empty={f === 'description' ? t('agendaList.add', { field: t('item.description') }) : '–'} label={t(`item.${f}`)} lines={f !== 'lead'} max={MAX[f]} onSave={save(f)} inputClassName="text-[13px] leading-snug" />
+                  <Field value={item[f]} empty={f === 'description' ? t('agendaList.add', { field: t('item.description') }) : '–'} label={t(`item.${f}`)} lines={f !== 'lead'} max={MAX[f]} onSave={save(f)} onDetails={details} inputClassName="text-[13px] leading-snug" />
                 </div>
               </div>
             )

@@ -75,8 +75,13 @@ hangs on the body and takes the page's colours.
   a rule below it, then its entries as rows as high as their text. A unit shows its start with its length below, its
   rail, its title and the fields chosen in the view menu: as columns side by side where the list is wide enough
   (with a line of column heads per day), one below the other with their names where it is not. Every text is a field on click
-  (dotted underline on hover, as on the timeline's titles); the row itself opens the details. Breaks and markers are
-  quiet single lines. No dragging here: order and times belong to the timeline.
+  (dotted underline on hover, as on the timeline's titles); the row itself opens the details. By keyboard, Tab goes
+  from field to field and opens each; after Enter or Escape the keyboard stays on the closed text, so the next Tab goes
+  on, and Alt+Enter in a field opens the details of its row (the row is no stop of its own between the fields; where
+  the texts are only shown, in the offline copy, the row takes the keyboard and Enter opens the details). Where the
+  agenda's column is very narrow (under 20rem: both sidebars open in a small window) the time stands above the text,
+  and a word too long for its line breaks instead of being cut. Breaks and markers are quiet single lines. No dragging
+  here: order and times belong to the timeline.
 - **A group** is the app's real container: a title row on the ground's tint, its units indented below, no second
   frame. Folded, its rail shows its members' colours, each as long as the member lasts. A break inside a group does
   not split the card; the head then names the longest stretch.
