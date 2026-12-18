@@ -149,6 +149,9 @@
     "keys": "Klick auf einen Punkt für Details, auf Titel, Uhrzeit oder Dauer zum direkten Ändern · ziehen zum Verschieben · Shift+Klick für mehrere · Strg+Z rückgängig · mit der Tastatur: Enter öffnet die Details, die Leertaste verschiebt",
     "touchKeys": "Tippen für Details, auf Uhrzeit oder Dauer zum direkten Ändern · lange drücken und ziehen zum Verschieben · der runde Knopf unten rechts fügt dazwischen ein",
     "actions": "Weitere Aktionen",
+    "viewTimeline": "Zeitleiste",
+    "viewList": "Liste",
+    "listFields": "In der Liste zeigen",
     "zoomS": "Ansicht: kompakt",
     "zoomM": "Ansicht: normal",
     "zoomL": "Ansicht: groß",
@@ -167,6 +170,13 @@
     "allDays": "Alle Tage",
     "focusDay": "Nur diesen Tag zeigen",
     "days": "Tage"
+  },
+  "agendaList": {
+    "day": "Tag {{n}}",
+    "add": "+ {{field}}",
+    "addStep": "Einheit hinzufügen",
+    "emptyDay": "Noch keine Punkte an diesem Tag.",
+    "keys": "Klick auf einen Text zum direkten Ändern · Enter speichert, Esc verwirft, Tab geht zum nächsten Feld · Klick daneben öffnet die Details · Reihenfolge und Zeiten ziehen: in der Zeitleiste"
   },
   "kinds": {
     "block": "Einheit",

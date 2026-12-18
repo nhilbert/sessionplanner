@@ -71,6 +71,11 @@ hangs on the body and takes the page's colours.
   length. Its height follows its length and the chosen view (S, M, L), as before. Its short description stands on a
   line of its own where the row is high enough, and beside the title, cut to one line, where it is not: what was
   written stays in sight when a unit is made shorter.
+- **The list** is the agenda's second view (view menu, `src/planner/AgendaList.tsx`): one column, a day's heading with
+  a rule below it, then its entries as rows as high as their text. A unit shows its start, its rail, its title, its
+  length and, under the title, the fields chosen in the row of switches above the list. Every text is a field on click
+  (dotted underline on hover, as on the timeline's titles); the row itself opens the details. Breaks and markers are
+  quiet single lines. No dragging here: order and times belong to the timeline.
 - **A group** is the app's real container: a title row on the ground's tint, its units indented below, no second
   frame. Folded, its rail shows its members' colours, each as long as the member lasts. A break inside a group does
   not split the card; the head then names the longest stretch.

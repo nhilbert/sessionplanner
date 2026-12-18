@@ -30,6 +30,8 @@ import TimeEditor, { type TimeMode } from '@/planner/TimeEditor'
 import type { InsertKind } from '@/planner/Insert'
 import type { Preview } from '@/planner/DayColumn'
 import AgendaView from './AgendaView'
+import { AgendaList } from '@/planner/AgendaList'
+import { DEFAULT_LIST_FIELDS, LIST_FIELDS, listFields, toggleListField } from '@/planner/listFields'
 import { PlannerSlideEditor, PlannerSlideMover, useSlideEditing } from '@/slides/PlannerSlides'
 
 const ZOOM: Record<string, number> = { s: 1, m: 1.6, l: 2.6 }
@@ -47,6 +49,11 @@ export default function PlannerPage() {
   const library = useLibrary()
   const [zoom, setZoom] = useLocalState('sp.zoom', 'm')
   const [desc, setDesc] = useLocalState('sp.desc', '1')
+  // The agenda as the timeline or as a list of its texts, and what the list shows: this device's choice, like the zoom.
+  const [layoutRaw, setLayout] = useLocalState('sp.layout', 'timeline')
+  const [listFieldsRaw, setListFields] = useLocalState('sp.list.fields', DEFAULT_LIST_FIELDS)
+  const layout = layoutRaw === 'list' ? 'list' : 'timeline'
+  const shownFields = useMemo(() => listFields(listFieldsRaw), [listFieldsRaw])
   const [toolboxOpen, setToolboxOpen] = useLocalState('sp.toolbox', '1')
   const [tab, setTab] = useLocalState('sp.tab', 'parking')
   const [collapsedRaw, setCollapsedRaw] = useLocalState('sp.collapsed', '[]')
@@ -555,6 +562,8 @@ export default function PlannerPage() {
               onShowDescription={(on) => setDesc(on ? '1' : '0')}
               zoom={zoom}
               onZoom={setZoom}
+              layout={layout}
+              onLayout={setLayout}
               onAddDay={addDay}
               onOpenSidebar={() => setMobileToolbox(true)}
             />
@@ -597,8 +606,44 @@ export default function PlannerPage() {
 
             {touch && inserting && <p className="no-print bg-accent-soft px-4 py-2 text-[13px] font-semibold md:px-6">{t('insert.where')}</p>}
 
+            {layout === 'list' && (
+              <div className="no-print flex flex-wrap items-center gap-1.5 border-b border-line px-4 py-1.5 text-[13px] md:px-6" role="group" aria-label={t('planner.listFields')}>
+                <span className="mr-1 text-ink-2">{t('planner.listFields')}</span>
+                {LIST_FIELDS.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    aria-pressed={shownFields.includes(f)}
+                    onClick={() => setListFields(toggleListField(listFieldsRaw, f))}
+                    className={cx('shrink-0 rounded-full border px-2.5 py-0.5 transition-colors pointer-coarse:py-1.5', shownFields.includes(f) ? 'border-brand bg-brand font-semibold text-on-brand' : 'border-line-2 text-ink-2 hover:bg-surface-2 hover:text-ink')}
+                  >
+                    {t(`item.${f}`)}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <main className="@container min-h-0 flex-1 overflow-auto">
-              <div className="flex min-h-full flex-col gap-8 p-4 md:p-8 @3xl:flex-row @3xl:items-start @3xl:gap-6">
+              {layout === 'list' && (
+                <AgendaList
+                  days={shownDays}
+                  count={days.length}
+                  numberOf={(dayId) => days.findIndex((d) => d.id === dayId) + 1}
+                  lists={board.order}
+                  items={items}
+                  groups={groups}
+                  schedules={schedules}
+                  categories={settings.categories}
+                  fields={shownFields}
+                  currentId={detailsId}
+                  readOnly={!!offlineAt}
+                  onEditItem={ctx.onEditItem!}
+                  onRenameGroup={ctx.onRenameGroup!}
+                  onOpen={openDetails}
+                  onAdd={(dayId) => add(dayId, 'block')}
+                />
+              )}
+              {layout === 'timeline' && <div className="flex min-h-full flex-col gap-8 p-4 md:p-8 @3xl:flex-row @3xl:items-start @3xl:gap-6">
                 {shownDays.map((d) => (
                   <DayColumn
                     key={d.id}
@@ -615,11 +660,11 @@ export default function PlannerPage() {
                     onDelete={() => deleteDay(d.id)}
                   />
                 ))}
-              </div>
-              <p className="no-print px-8 pb-24 text-center text-[12px] text-ink-3 md:pb-6">{touch ? t('planner.touchKeys') : t('planner.keys')}</p>
+              </div>}
+              {layout === 'timeline' && <p className="no-print px-8 pb-24 text-center text-[12px] text-ink-3 md:pb-6">{touch ? t('planner.touchKeys') : t('planner.keys')}</p>}
             </main>
 
-            {touch && (!(phone && mobileToolbox) || (!detailsItem && shownTab(tab, owner, data) === 'parking')) && (
+            {touch && layout === 'timeline' && (!(phone && mobileToolbox) || (!detailsItem && shownTab(tab, owner, data) === 'parking')) && (
               // One button for inserting instead of a mark at every gap: it shows the gaps, a tap on one asks for the kind.
               // On a phone it stays above the full-screen sidebar while that shows the parking lot, which has gaps too.
               <button
