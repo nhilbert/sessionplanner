@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isSampleWord, SAMPLE_SETS, sampleSets } from './sampleSets.ts'
 import { layoutSpec, parseSlide } from './slideDoc.ts'
-import { normalizeSlideHtml } from './slides.ts'
+import { normalizeSlideHtml, slideText } from './slides.ts'
 import { STARTER_GROUPS, STARTERS, starterDoc, startersFor, starterSlide } from './starters.ts'
 import { cardPictureKind, type DeckPool, EMPTY_DECK_POOL, figureKind } from './pool.ts'
 
@@ -92,12 +92,22 @@ describe('starter slides', () => {
     expect(isSampleWord('Monday')).toBe(false)
     expect(isSampleWord('Our real agenda for Thursday')).toBe(false)
     for (const set of [...SAMPLE_SETS.de, ...SAMPLE_SETS.en]) {
-      // an exercise's duration and format, a figure and the ends of an axis are said the same way on real slides
+      // an exercise's duration and format are said the same way on real slides
       const [duration, format, material] = set.exercise.facts.map(([, value]) => value)
-      for (const own of [duration, format, ...set.numbers.map((n) => n.value), ...set.axes.y, ...set.axes.x]) expect(isSampleWord(own), own).toBe(false)
-      // the material of the sample exercise is its own
-      expect(isSampleWord(material), material).toBe(true)
+      for (const own of [duration, format]) expect(isSampleWord(own), own).toBe(false)
+      // the material of the sample exercise, a figure and the ends of an axis are the sample's own
+      for (const sample of [material, ...set.numbers.filter((n) => n.value.length >= 2).map((n) => n.value), ...set.axes.y, ...set.axes.x]) expect(isSampleWord(sample), sample).toBe(true)
     }
+  })
+  it('fills every starter with words that are selected as a whole when they are edited', () => {
+    for (const lang of ['de', 'en'] as const)
+      for (const set of SAMPLE_SETS[lang])
+        for (const starter of STARTERS) {
+          const html = normalizeSlideHtml(starterSlide(starter, set))
+          // every stretch of text between two tags is one element's own words
+          const texts = html.replace(/<svg[\s\S]*?<\/svg>/g, '<i></i>').split(/<[^>]+>/).map((part) => slideText(part)).filter(Boolean)
+          expect(texts.some(isSampleWord), `${starter.id} · ${set.name}`).toBe(true)
+        }
   })
 })
 

@@ -880,8 +880,8 @@ function strings(v: unknown, out: Set<string>): void {
 
 /**
  * Words of the samples that a real slide may well say too: never taken for sample words. The label "Duration" and a
- * weekday, and what is said the same way in any workshop: how long an exercise takes and in which format ("20
- * minutes", "In pairs"), a figure ("45 minutes") and the ends of an axis ("Little effort").
+ * weekday, and what an exercise says the same way in any workshop: how long it takes and in which format ("20
+ * minutes", "In pairs").
  */
 function common(set: SampleSet, out: Set<string>): void {
   out.add(set.exercise.tag)
@@ -889,8 +889,6 @@ function common(set: SampleSet, out: Set<string>): void {
   // the facts of an exercise are its duration, its format and its material, in this order; the material is the sample's own
   for (const [, value] of set.exercise.facts.slice(0, 2)) out.add(value)
   for (const d of set.dates) out.add(d)
-  for (const n of set.numbers) out.add(n.value)
-  for (const end of [...set.axes.y, ...set.axes.x]) out.add(end)
 }
 
 const BROAD: Set<string> = (() => {
