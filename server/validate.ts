@@ -64,6 +64,7 @@ const dayFields = z.strictObject({
   date: isoDate,
   startMin: minutes,
   endMin: minutes.nullable(),
+  title: text(200),
 })
 
 const groupFields = z.strictObject({
@@ -120,7 +121,7 @@ const op = z.union([
   z.strictObject({ op: z.literal('set'), entity: z.literal('day'), id, fields: dayFields.partial() }),
   z.strictObject({ op: z.literal('set'), entity: z.literal('group'), id, fields: groupFields.partial() }),
   z.strictObject({ op: z.literal('set'), entity: z.literal('item'), id, fields: itemFields.partial() }),
-  z.strictObject({ op: z.literal('create'), entity: z.literal('day'), record: dayFields.extend({ id, workshopId: id }) }),
+  z.strictObject({ op: z.literal('create'), entity: z.literal('day'), record: dayFields.extend({ id, workshopId: id, title: text(200).default('') }) }),
   z.strictObject({ op: z.literal('create'), entity: z.literal('group'), record: groupFields.extend({ id, workshopId: id }) }),
   z.strictObject({ op: z.literal('create'), entity: z.literal('item'), record: itemFields.extend({ id, workshopId: id, slides: slides.default([]), worksheets: worksheets.default([]), readings: readings.default([]), printRules: printRules.default({}), groups: groupCount.default(1) }) }),
   z.strictObject({ op: z.literal('delete'), entity: z.enum(['day', 'group', 'item']), id }),

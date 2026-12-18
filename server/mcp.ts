@@ -35,6 +35,7 @@ const INSTRUCTIONS = `Session Planner holds workshop agendas: a workshop has day
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD')
 // Same rule as parseTime (src/domain/time.ts), spelled as a pattern so it shows in the tool's JSON schema.
+const dayTitle = z.string().max(200).describe('What the day is about, in a few words ("Taking stock"), shown under its date where the workshop has several days')
 const time = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, 'HH:mm')
 const kind = z.enum(['block', 'break', 'marker', 'note'])
 const color = z.enum(PALETTE)
@@ -151,13 +152,13 @@ export function createMcpServer(repo: Repo, { product, ...options }: OpsOptions 
   tool(
     'day_add',
     'Add a day to a workshop (times default to the first day\'s).',
-    { workshop: workshopRef, date, start: time.optional(), end: time.nullable().optional(), at: z.number().int().min(0).optional().describe('0-based position among the days; default last') },
+    { workshop: workshopRef, date, title: dayTitle.optional(), start: time.optional(), end: time.nullable().optional(), at: z.number().int().min(0).optional().describe('0-based position among the days; default last') },
     (a) => ops.dayAdd(a.workshop as string, a as never),
   )
   tool(
     'day_update',
-    'Change the date, start or target end of a day. The items keep their order; times recompute.',
-    { workshop: workshopRef, day: dayRef, date: date.optional(), start: time.optional(), end: time.nullable().optional().describe('null = open end') },
+    'Change the date, title, start or target end of a day. The items keep their order; times recompute.',
+    { workshop: workshopRef, day: dayRef, date: date.optional(), title: dayTitle.nullable().optional().describe('What the day is about, in a few words, shown under its date; null or "" clears'), start: time.optional(), end: time.nullable().optional().describe('null = open end') },
     (a) => ops.dayUpdate(a.workshop as string, a.day as never, a as never),
     'destructive',
   )

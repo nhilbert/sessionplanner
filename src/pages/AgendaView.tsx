@@ -50,6 +50,7 @@ export default function AgendaView({ data }: { data: WorkshopState }) {
             <section key={d.id} className="mb-8">
               <h2 className="mb-3 flex items-baseline gap-2 border-b border-line pb-2">
                 <span className="text-[16px] font-medium">{formatDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+                {days.length > 1 && d.title && <span className="min-w-0 text-[15px] text-ink">{d.title}</span>}
                 <span className="text-[13px] text-ink-3 tnum">
                   {formatTime(d.startMin)}–{formatTime(schedule.end)}
                 </span>

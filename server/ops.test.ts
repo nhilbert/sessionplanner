@@ -94,6 +94,11 @@ describe('workshops and days', () => {
     const changed = ops.dayUpdate(id, '2026-11-11', { end: null, start: '08:30' })
     expect(changed).toMatchObject({ date: '2026-11-11', start: '08:30' })
     expect(changed.end).toBeUndefined()
+    // a day's title: set, shown with the day, and cleared again
+    expect(changed.title).toBeUndefined()
+    expect(ops.dayUpdate(id, '2026-11-11', { title: '  Vorhaben  ' }).title).toBe('Vorhaben')
+    expect(ops.workshopGet(id).days?.map((d) => d.title)).toEqual([undefined, undefined, 'Vorhaben'])
+    expect(ops.dayUpdate(id, '2026-11-11', { title: null }).title).toBeUndefined()
     const removed = ops.dayRemove(id, 2)
     expect(removed).toEqual({ removed: '2026-11-10', parkedItems: 5, days: ['2026-11-09', '2026-11-11'] })
     expect(ops.workshopGet(id).parkingLot?.map((e) => ('title' in e ? e.title : ''))).toEqual(['Ankommen', 'Begrüßung', 'Erwartungen', 'Pause', 'Rollen'])

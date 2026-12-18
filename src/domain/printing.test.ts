@@ -37,7 +37,7 @@ const file = (id: string, name: string) => ({ id, workshopId: 'w', name, mime: '
 
 const state = (items: Item[], participants: number | null = 12): WorkshopState => ({
   workshop: { id: 'w', title: 'Teamtag', client: '', location: '', goal: '', notes: '', timezone: 'Europe/Berlin', theme: '', packing: {}, pictures: {}, variants: {}, materials: [], participants, archived: false, createdAt: '', updatedAt: '' },
-  days: [{ id: 'd1', workshopId: 'w', position: 1, date: '2026-12-01', startMin: 540, endMin: null }],
+  days: [{ id: 'd1', workshopId: 'w', position: 1, date: '2026-12-01', startMin: 540, endMin: null, title: '' }],
   groups: [],
   items,
   attachments: [file('f1', 'Handout.pdf'), file('f2', 'Reflexion.pdf'), file('f3', 'Bild.png'), file('f4', 'Poster.pdf')],

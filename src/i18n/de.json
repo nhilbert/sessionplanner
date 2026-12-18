@@ -159,6 +159,8 @@
     "selected_other": "{{count}} ausgewählt",
     "clearSelection": "Auswahl aufheben",
     "changeDate": "Datum ändern",
+    "dayTitle": "Titel des Tages",
+    "dayTitleAdd": "+ Titel für diesen Tag",
     "moveOtherDays_one": "Den anderen Tag um gleich viele Tage mitverschieben?",
     "moveOtherDays_other": "Die {{count}} anderen Tage um gleich viele Tage mitverschieben?",
     "allDays": "Alle Tage",

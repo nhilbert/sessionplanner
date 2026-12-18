@@ -36,8 +36,8 @@ readings: [],
 const state = (items: Item[]): WorkshopState => ({
   workshop: { id: 'w', title: 'W', client: '', location: '', goal: '', notes: '', timezone: 'Europe/Berlin', theme: '', packing: {}, pictures: {}, variants: {}, materials: [], participants: null, archived: false, createdAt: '', updatedAt: '' },
   days: [
-    { id: 'd2', workshopId: 'w', position: 2, date: '2026-03-03', startMin: 540, endMin: null },
-    { id: 'd1', workshopId: 'w', position: 1, date: '2026-03-02', startMin: 540, endMin: null },
+    { id: 'd2', workshopId: 'w', position: 2, date: '2026-03-03', startMin: 540, endMin: null, title: '' },
+    { id: 'd1', workshopId: 'w', position: 1, date: '2026-03-02', startMin: 540, endMin: null, title: '' },
   ],
   groups: [],
   items,

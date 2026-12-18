@@ -159,6 +159,8 @@
     "selected_other": "{{count}} selected",
     "clearSelection": "Clear selection",
     "changeDate": "Change date",
+    "dayTitle": "Title of the day",
+    "dayTitleAdd": "+ Title for this day",
     "moveOtherDays_one": "Move the other day by the same number of days?",
     "moveOtherDays_other": "Move the {{count}} other days by the same number of days?",
     "allDays": "All days",

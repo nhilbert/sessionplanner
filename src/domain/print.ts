@@ -237,7 +237,7 @@ export function workshopMarkdown(state: WorkshopState, variant: PrintVariant, o:
   if (o.workshopNotes && variant !== 'agenda' && w.notes.trim()) out.push('', demote(w.notes.trim(), 2))
   days.forEach((day, i) => {
     const { schedule, rows } = dayRows(state, day, variant, o)
-    out.push('', `## ${days.length > 1 ? `${l.day(i + 1)} · ` : ''}${formatDate(day.date, true)} · ${formatTime(day.startMin)}–${formatTime(schedule.end)}`, '')
+    out.push('', `## ${days.length > 1 ? `${l.day(i + 1)} · ` : ''}${formatDate(day.date, true)}${days.length > 1 && day.title?.trim() ? ` · ${day.title.trim()}` : ''} · ${formatTime(day.startMin)}–${formatTime(schedule.end)}`, '')
     if (variant === 'plan') {
       // The day at a glance: times, steps and who leads, without the cues.
       if (o.dayOverview) {

@@ -7,7 +7,7 @@ import type { Day, Group, Item, Workshop, WorkshopState } from './types.ts'
  */
 
 export const WORKSHOP_FIELDS = ['title', 'client', 'location', 'goal', 'notes', 'packing', 'materials', 'archived', 'theme', 'pictures', 'variants', 'participants'] as const
-export const DAY_FIELDS = ['position', 'date', 'startMin', 'endMin'] as const
+export const DAY_FIELDS = ['position', 'date', 'startMin', 'endMin', 'title'] as const
 export const GROUP_FIELDS = ['dayId', 'position', 'title'] as const
 export const ITEM_FIELDS = [
   'dayId',
