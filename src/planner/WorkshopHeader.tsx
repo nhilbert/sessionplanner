@@ -107,11 +107,12 @@ export default function WorkshopHeader(p: Props) {
     { label: t('planner.zoomL'), icon: <Rows2 size={14} />, checked: p.zoom === 'l', onSelect: () => p.onZoom('l') },
   ]
   const output: MenuItem[] = [
-    ...PRINT_VARIANTS.map((v) => ({ label: t(VARIANT_LABEL[v]), icon: <Printer size={14} />, onSelect: () => open(`print/${v}`) })),
+    // The headings say what the two halves are for: who looks for the way to print or to a PDF finds it named here.
+    ...PRINT_VARIANTS.map((v, i) => ({ label: t(VARIANT_LABEL[v]), icon: <Printer size={14} />, heading: i === 0 ? t('output.printHeading') : undefined, onSelect: () => open(`print/${v}`) })),
     { label: t('slides.printSlides'), icon: <Printer size={14} />, onSelect: () => open('print/slides') },
     { label: t('sheets.printAll'), hint: t('sheets.printHint'), icon: <Printer size={14} />, onSelect: () => open('print/sheets') },
     { label: t('output.printPackage'), hint: t('output.printPackageHint'), icon: <FileStack size={14} />, onSelect: () => setPrinting(true) },
-    { label: t('output.pptx'), hint: t('output.pptxHint'), icon: <Presentation size={14} />, separated: true, disabled: !!progress, onSelect: () => void save('pptx') },
+    { label: t('output.pptx'), hint: t('output.pptxHint'), icon: <Presentation size={14} />, heading: t('output.fileHeading'), disabled: !!progress, onSelect: () => void save('pptx') },
     { label: t('output.pdf'), hint: t('output.pdfHint'), icon: <FileText size={14} />, disabled: !!progress, onSelect: () => void save('pdf') },
     { label: t('output.html'), hint: t('output.htmlHint'), icon: <FileCode size={14} />, disabled: !!progress, onSelect: () => void save('html') },
     ...(p.owner ? [{ label: t('output.zip'), hint: t('output.zipHint'), icon: <FileArchive size={14} />, separated: true, onSelect: downloadZip }] : []),
