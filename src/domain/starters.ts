@@ -131,9 +131,14 @@ export const startersFor = (pool: DeckPool = EMPTY_DECK_POOL): Starter[] => STAR
 /** The same as markup. */
 export const starterSlide = (starter: Starter, set: SampleSet, pool: DeckPool = EMPTY_DECK_POOL, turn = 0): string => serializeSlide(starterDoc(starter, set, pool, turn))
 
+/** From this length on, a single phrase of the samples is taken for a sample's and not for words the author happened to choose too. */
+const TELLING = 30
+
 /**
  * The sample phrases a slide still shows, each once: its elements' texts that are a phrase of the samples word
  * for word. A slide made from a starter says them until they are replaced; one that is presented should not.
+ * One short phrase alone ("Take your time") is not reported: an author may well have written just that, and
+ * nothing in the slide says who did. Two phrases, or a long one, are the sample's.
  */
 export function sampleTextsOf(html: string): string[] {
   if (!html) return []
@@ -143,5 +148,6 @@ export function sampleTextsOf(html: string): string[] {
     const words = slideText(part)
     if (words && isSampleText(words)) found.add(words)
   }
-  return [...found]
+  const list = [...found]
+  return list.length === 1 && list[0].length < TELLING ? [] : list
 }

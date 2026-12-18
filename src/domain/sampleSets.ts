@@ -878,11 +878,19 @@ function strings(v: unknown, out: Set<string>): void {
   else if (v && typeof v === 'object') Object.values(v).forEach((x) => strings(x, out))
 }
 
-/** Words of the samples that a real slide may well say too (the label "Duration", a weekday): never counted as sample text. */
+/**
+ * Words of the samples that a real slide may well say too: never counted as sample text. The label "Duration" and a
+ * weekday, and what is said the same way in any workshop: how long an exercise takes and in which format ("20
+ * minutes", "In pairs"), a figure ("45 minutes") and the ends of an axis ("Little effort").
+ */
 function common(set: SampleSet, out: Set<string>): void {
   out.add(set.exercise.tag)
   for (const [term] of set.exercise.facts) out.add(term)
+  // the facts of an exercise are its duration, its format and its material, in this order; the material is the sample's own
+  for (const [, value] of set.exercise.facts.slice(0, 2)) out.add(value)
   for (const d of set.dates) out.add(d)
+  for (const n of set.numbers) out.add(n.value)
+  for (const end of [...set.axes.y, ...set.axes.x]) out.add(end)
 }
 
 const [BROAD, STRICT]: [Set<string>, Set<string>] = (() => {

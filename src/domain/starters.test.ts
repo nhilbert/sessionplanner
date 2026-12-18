@@ -106,6 +106,29 @@ describe('starter slides', () => {
     expect(sampleTextsOf(mine)).toEqual([])
     expect(sampleTextsOf('')).toEqual([])
   })
+  it('does not take what any workshop says for sample text', () => {
+    for (const set of [...SAMPLE_SETS.de, ...SAMPLE_SETS.en]) {
+      // an exercise's duration and format, a figure and the ends of an axis are said the same way on real slides
+      const [duration, format, material] = set.exercise.facts.map(([, value]) => value)
+      for (const own of [duration, format, ...set.numbers.map((n) => n.value), ...set.axes.y, ...set.axes.x]) {
+        expect(isSampleText(own), own).toBe(false)
+        expect(isSampleWord(own), own).toBe(false)
+      }
+      // the material of the sample exercise is its own
+      expect(isSampleWord(material), material).toBe(true)
+    }
+    // the facts of the author's own exercise, typed the way a sample has them
+    expect(sampleTextsOf('<section class="slide exercise"><dl><dt>Dauer</dt><dd>20 Minuten</dd><dt>Format</dt><dd>Zu zweit</dd></dl></section>')).toEqual([])
+  })
+  it('reports one short sample phrase alone on a slide only when it is long enough to tell', () => {
+    const set = SAMPLE_SETS.de[1]
+    const short = set.points.find((p) => p.title.length < 30 && isSampleText(p.title))!.title
+    const other = set.points.find((p) => p.text.length < 30 && isSampleText(p.text))!.text
+    expect(sampleTextsOf(`<section><h2>Unser Thema</h2><p>${short}</p></section>`)).toEqual([])
+    expect(sampleTextsOf(`<section><h2>${other}</h2><p>${short}</p></section>`)).toEqual([other, short])
+    expect(set.question.length).toBeGreaterThanOrEqual(30)
+    expect(sampleTextsOf(`<section><h2>${set.question}</h2></section>`)).toEqual([set.question])
+  })
 })
 
 describe('variants of a sample subject', () => {
