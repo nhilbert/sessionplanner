@@ -53,6 +53,11 @@ hangs on the body and takes the page's colours.
 - Fields are 38 px high; on coarse pointers controls grow to about 40 px (`pointer-coarse:`), small ones get the
   invisible slop of `.tap`.
 - Selection is a fill in `accent-soft`, never a ring. A segmented control shows the chosen part in `brand`.
+- **Ways instead of help pages.** Where a thing is used but set up elsewhere, the place of use names the way: the
+  category menu of an entry leads to the categories in the settings, a print view to the logo and the themes. A menu
+  with two kinds of choices says so in a small heading above each group (`heading` in `components/Menu.tsx`): "Output"
+  names printing and downloading. The planner printed from the browser gives a sheet that says where the printouts
+  are, not a cut-off working view. There is no help page to keep in step with the app.
 
 ## The agenda
 

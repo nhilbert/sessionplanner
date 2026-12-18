@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Copy, Download, Printer } from 'lucide-react'
 import { PRINT_CHOICES, PRINT_VARIANTS, type PrintOptions, type PrintVariant } from '@/domain/print'
 import { cx } from '@/components/ui'
@@ -7,6 +8,7 @@ import { VARIANT_LABEL } from './options'
 // The colours of src/index.css in their light values, fixed: the print views are light whatever the app's appearance.
 const base = 'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold'
 const btn = `${base} border-[#dccdb6] bg-white text-[#12382f] hover:bg-[#f6ecdd]`
+const link = 'font-semibold text-[#a53c09] underline underline-offset-2 hover:text-[#7f2e07]'
 const primary = `${base} border-transparent bg-[#c94a0c] text-white hover:bg-[#b3420b]`
 
 /** Above the sheet, never printed: the view, its switches, print and Markdown. Always light, like the sheet. */
@@ -23,6 +25,7 @@ export function Toolbar({
   copied,
   logoSource,
   themeName,
+  owner,
 }: {
   variant: PrintVariant
   onVariant: (v: PrintVariant) => void
@@ -37,6 +40,8 @@ export function Toolbar({
   /** Where the logo in the head comes from, and the name of the workshop's theme, shown beside the switches. */
   logoSource: 'theme' | 'owner' | null
   themeName: string
+  /** Whether the reader may change the logos: only then the ways to them are shown (guests cannot open those pages). */
+  owner: boolean
 }) {
   const { t } = useTranslation()
   const choices = PRINT_CHOICES[variant]
@@ -84,7 +89,20 @@ export function Toolbar({
           </div>
         )}
         <p className="w-full text-[11.5px] text-black/50">
-          {t(`print.logoSource.${logoSource ?? 'none'}`, { theme: themeName })} {t('print.hint')}
+          {t(`print.logoSource.${logoSource ?? 'none'}`, { theme: themeName })}{' '}
+          {owner && (
+            <>
+              <Link to="/settings#logo" className={link}>
+                {t('print.logoOwn')}
+              </Link>
+              {' · '}
+              <Link to="/slides/themes" className={link}>
+                {t('print.logoClient')}
+              </Link>
+              {t('print.logoClientHow')}{' '}
+            </>
+          )}
+          {t('print.hint')}
         </p>
       </div>
     </div>

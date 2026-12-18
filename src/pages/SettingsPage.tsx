@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Download, Monitor, Moon, Plus, Sun, Trash2, Upload } from 'lucide-react'
 import { api } from '@/api'
@@ -25,6 +26,11 @@ export default function SettingsPage() {
   const [swept, setSwept] = useState<number | null>(null)
   const [appearance, setAppearance] = useState<Appearance>(initialAppearance)
   const logoUrl = api.logoUrl(settings)
+  // A link from elsewhere names its section (#categories from an entry's category menu, #logo from a print view).
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash && me.owner) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }, [hash, me.owner])
 
   const setCategory = (id: string, patch: { name?: string; color?: (typeof settings.categories)[number]['color'] }) =>
     update({ categories: settings.categories.map((c) => (c.id === id ? { ...c, ...patch } : c)) })
@@ -109,7 +115,7 @@ export default function SettingsPage() {
           <p className="mt-2 text-[13px] text-ink-3">{t('settings.sweepHint')}</p>
         </section>
 
-        <section className="card mb-6 p-5">
+        <section id="categories" className="card mb-6 scroll-mt-4 p-5">
           <SectionLabel>{t('settings.categories')}</SectionLabel>
           <p className="mb-3 text-[13px] text-ink-3">{t('settings.categoriesHint')}</p>
           <ul className="space-y-3">
@@ -130,7 +136,7 @@ export default function SettingsPage() {
           </Button>
         </section>
 
-        <section className="card mb-6 p-5">
+        <section id="logo" className="card mb-6 scroll-mt-4 p-5">
           <SectionLabel>{t('settings.logo')}</SectionLabel>
           <p className="mb-3 text-[13px] text-ink-3">{t('settings.logoHint')}</p>
           {logoUrl && (

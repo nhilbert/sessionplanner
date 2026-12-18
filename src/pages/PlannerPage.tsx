@@ -534,7 +534,9 @@ export default function PlannerPage() {
   return (
     <BoardContext.Provider value={ctx}>
       <DndContext sensors={(touch && inserting) || offlineAt ? noSensors : sensors} accessibility={{ announcements, screenReaderInstructions: { draggable: t('planner.dragHelp') } }} collisionDetection={board.collision} onDragStart={board.onDragStart} onDragOver={board.onDragOver} onDragEnd={board.onDragEnd} onDragCancel={board.onDragCancel}>
-        <div className={cx('flex h-full min-h-0', touch && inserting && 'inserting')}>
+        {/* Printing this page (Ctrl/Cmd+P) would give one cut-off sheet of the working view: the sheet says where the printouts are instead. */}
+        <p className="hidden p-8 text-[14px] print:block">{t('planner.printNotice', { menu: t('output.menu') })}</p>
+        <div className={cx('flex h-full min-h-0 print:hidden', touch && inserting && 'inserting')}>
           {/* Behind the large details the agenda stays as it is (its scroll position too); a slim list stands in for it. */}
           {showWide && detailsItem && <DayList title={data.workshop.title || t('workshops.untitled')} days={days} lists={board.order} items={items} groups={groups} schedules={schedules} categories={settings.categories} currentId={detailsItem.id} onSelect={openDetails} />}
           <div className={cx('relative min-w-0 flex-1 flex-col', showWide ? 'hidden' : 'flex')}>
