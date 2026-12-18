@@ -878,27 +878,28 @@ function strings(v: unknown, out: Set<string>): void {
   else if (v && typeof v === 'object') Object.values(v).forEach((x) => strings(x, out))
 }
 
-/** Words of the samples that a real slide may well say too (the label "Duration", a weekday): never counted as sample text. */
+/**
+ * Words of the samples that a real slide may well say too: never taken for sample words. The label "Duration" and a
+ * weekday, and what an exercise says the same way in any workshop: how long it takes and in which format ("20
+ * minutes", "In pairs").
+ */
 function common(set: SampleSet, out: Set<string>): void {
   out.add(set.exercise.tag)
   for (const [term] of set.exercise.facts) out.add(term)
+  // the facts of an exercise are its duration, its format and its material, in this order; the material is the sample's own
+  for (const [, value] of set.exercise.facts.slice(0, 2)) out.add(value)
   for (const d of set.dates) out.add(d)
 }
 
-const [BROAD, STRICT]: [Set<string>, Set<string>] = (() => {
+const BROAD: Set<string> = (() => {
   const all = new Set<string>()
   const plain = new Set<string>()
   for (const set of [...de, ...en]) {
     strings(set, all)
     common(set, plain)
   }
-  const broad = new Set([...all].filter((s) => s.trim().length >= 2 && !plain.has(s)))
-  // one word ("Risks", "Schedule") may be a real slide's own; a phrase of the samples is not
-  return [broad, new Set([...broad].filter((s) => s.trim().length >= 8 && /\s/.test(s.trim())))]
+  return new Set([...all].filter((s) => s.trim().length >= 2 && !plain.has(s)))
 })()
-
-/** Whether a text is a phrase of the samples, word for word: what a slide should not still say when it is shown. */
-export const isSampleText = (text: string): boolean => STRICT.has(text.trim())
 
 /** Whether a text is any of the samples' words, a single one too: what is selected as a whole when it is edited, so typing replaces it. */
 export const isSampleWord = (text: string): boolean => BROAD.has(text.trim())
