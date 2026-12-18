@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { isSampleText, isSampleWord, SAMPLE_SETS, sampleSets } from './sampleSets.ts'
+import { isSampleWord, SAMPLE_SETS, sampleSets } from './sampleSets.ts'
 import { layoutSpec, parseSlide } from './slideDoc.ts'
 import { normalizeSlideHtml } from './slides.ts'
-import { sampleTextsOf, STARTER_GROUPS, STARTERS, starterDoc, startersFor, starterSlide } from './starters.ts'
+import { STARTER_GROUPS, STARTERS, starterDoc, startersFor, starterSlide } from './starters.ts'
 import { cardPictureKind, type DeckPool, EMPTY_DECK_POOL, figureKind } from './pool.ts'
 
 const PHOTOS = ['3f2a9c1e5b7d4a6f', '4f2a9c1e5b7d4a6f', '5f2a9c1e5b7d4a6f']
@@ -24,8 +24,6 @@ describe('starter slides', () => {
             const max = layoutSpec(doc.layout)?.max
             const count = (doc.points ?? doc.cards ?? doc.steps ?? doc.letters ?? doc.boxes ?? doc.table?.rows ?? []).length
             if (max !== undefined) expect(count, what).toBeLessThanOrEqual(max)
-            // its words are known as sample text
-            expect(sampleTextsOf(html).length, what).toBeGreaterThan(0)
           }
   })
   it('has the same subjects in both languages and a group for every starter', () => {
@@ -84,50 +82,22 @@ describe('starter slides', () => {
       for (const c of doc.cards ?? []) if (c.image) expect(cardPictureKind(doc) === 'illustration' ? DRAWN : PHOTOS, starter.id).toContain(c.image)
     }
   })
-  it('tells sample phrases from an author’s words', () => {
-    const set = SAMPLE_SETS.en[0]
-    expect(isSampleText(set.question)).toBe(true)
-    expect(isSampleText(` ${set.points[0].text} `)).toBe(true)
-    // one word may be anybody's: selected when edited, never reported
-    expect(isSampleText('Risks')).toBe(false)
+  it('tells sample words from what any workshop says', () => {
+    const en = SAMPLE_SETS.en[0]
+    expect(isSampleWord(en.question)).toBe(true)
+    expect(isSampleWord(` ${en.points[0].text} `)).toBe(true)
     expect(isSampleWord('Risks')).toBe(true)
     // labels a real slide says too
     expect(isSampleWord('Duration')).toBe(false)
     expect(isSampleWord('Monday')).toBe(false)
-    expect(isSampleText('Our real agenda for Thursday')).toBe(false)
-  })
-  it('reports what is left of the sample on a slide, and nothing once it is replaced', () => {
-    const set = SAMPLE_SETS.de[1]
-    const starter = STARTERS.find((s) => s.id === 'cards')!
-    const html = normalizeSlideHtml(starterSlide(starter, set))
-    expect(sampleTextsOf(html)).toContain(set.title)
-    let mine = html.replace(set.title, 'Unsere drei Regeln')
-    for (const p of set.points.slice(0, 3)) mine = mine.replace(p.title, 'Eigener Titel').replace(p.text, 'Eigener Text dazu')
-    expect(sampleTextsOf(mine)).toEqual([])
-    expect(sampleTextsOf('')).toEqual([])
-  })
-  it('does not take what any workshop says for sample text', () => {
+    expect(isSampleWord('Our real agenda for Thursday')).toBe(false)
     for (const set of [...SAMPLE_SETS.de, ...SAMPLE_SETS.en]) {
       // an exercise's duration and format, a figure and the ends of an axis are said the same way on real slides
       const [duration, format, material] = set.exercise.facts.map(([, value]) => value)
-      for (const own of [duration, format, ...set.numbers.map((n) => n.value), ...set.axes.y, ...set.axes.x]) {
-        expect(isSampleText(own), own).toBe(false)
-        expect(isSampleWord(own), own).toBe(false)
-      }
+      for (const own of [duration, format, ...set.numbers.map((n) => n.value), ...set.axes.y, ...set.axes.x]) expect(isSampleWord(own), own).toBe(false)
       // the material of the sample exercise is its own
       expect(isSampleWord(material), material).toBe(true)
     }
-    // the facts of the author's own exercise, typed the way a sample has them
-    expect(sampleTextsOf('<section class="slide exercise"><dl><dt>Dauer</dt><dd>20 Minuten</dd><dt>Format</dt><dd>Zu zweit</dd></dl></section>')).toEqual([])
-  })
-  it('reports one short sample phrase alone on a slide only when it is long enough to tell', () => {
-    const set = SAMPLE_SETS.de[1]
-    const short = set.points.find((p) => p.title.length < 30 && isSampleText(p.title))!.title
-    const other = set.points.find((p) => p.text.length < 30 && isSampleText(p.text))!.text
-    expect(sampleTextsOf(`<section><h2>Unser Thema</h2><p>${short}</p></section>`)).toEqual([])
-    expect(sampleTextsOf(`<section><h2>${other}</h2><p>${short}</p></section>`)).toEqual([other, short])
-    expect(set.question.length).toBeGreaterThanOrEqual(30)
-    expect(sampleTextsOf(`<section><h2>${set.question}</h2></section>`)).toEqual([set.question])
   })
 })
 

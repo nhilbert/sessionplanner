@@ -1,9 +1,8 @@
 import type { DiagramShape } from './diagram.ts'
 import type { SampleSet } from './sampleSets.ts'
-import { isSampleText, SAMPLE_SETS } from './sampleSets.ts'
+import { SAMPLE_SETS } from './sampleSets.ts'
 import { cardPictureKind, type DeckPool, EMPTY_DECK_POOL, figureKind, poolOfKind } from './pool.ts'
 import { type Card, type SlideDoc, type Step, serializeSlide } from './slideDoc.ts'
-import { slideText } from './slides.ts'
 
 /**
  * Starter slides (docs/slides.md, section 7): every layout of the catalogue the way it is meant to be used, in
@@ -130,24 +129,3 @@ export const startersFor = (pool: DeckPool = EMPTY_DECK_POOL): Starter[] => STAR
 
 /** The same as markup. */
 export const starterSlide = (starter: Starter, set: SampleSet, pool: DeckPool = EMPTY_DECK_POOL, turn = 0): string => serializeSlide(starterDoc(starter, set, pool, turn))
-
-/** From this length on, a single phrase of the samples is taken for a sample's and not for words the author happened to choose too. */
-const TELLING = 30
-
-/**
- * The sample phrases a slide still shows, each once: its elements' texts that are a phrase of the samples word
- * for word. A slide made from a starter says them until they are replaced; one that is presented should not.
- * One short phrase alone ("Take your time") is not reported: an author may well have written just that, and
- * nothing in the slide says who did. Two phrases, or a long one, are the sample's.
- */
-export function sampleTextsOf(html: string): string[] {
-  if (!html) return []
-  const found = new Set<string>()
-  // every stretch of text between two tags is one element's own words (the samples carry no formatting inside)
-  for (const part of html.replace(/<svg[\s\S]*?<\/svg>/g, '<i></i>').split(/<[^>]+>/)) {
-    const words = slideText(part)
-    if (words && isSampleText(words)) found.add(words)
-  }
-  const list = [...found]
-  return list.length === 1 && list[0].length < TELLING ? [] : list
-}

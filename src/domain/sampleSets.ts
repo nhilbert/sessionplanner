@@ -879,7 +879,7 @@ function strings(v: unknown, out: Set<string>): void {
 }
 
 /**
- * Words of the samples that a real slide may well say too: never counted as sample text. The label "Duration" and a
+ * Words of the samples that a real slide may well say too: never taken for sample words. The label "Duration" and a
  * weekday, and what is said the same way in any workshop: how long an exercise takes and in which format ("20
  * minutes", "In pairs"), a figure ("45 minutes") and the ends of an axis ("Little effort").
  */
@@ -893,20 +893,15 @@ function common(set: SampleSet, out: Set<string>): void {
   for (const end of [...set.axes.y, ...set.axes.x]) out.add(end)
 }
 
-const [BROAD, STRICT]: [Set<string>, Set<string>] = (() => {
+const BROAD: Set<string> = (() => {
   const all = new Set<string>()
   const plain = new Set<string>()
   for (const set of [...de, ...en]) {
     strings(set, all)
     common(set, plain)
   }
-  const broad = new Set([...all].filter((s) => s.trim().length >= 2 && !plain.has(s)))
-  // one word ("Risks", "Schedule") may be a real slide's own; a phrase of the samples is not
-  return [broad, new Set([...broad].filter((s) => s.trim().length >= 8 && /\s/.test(s.trim())))]
+  return new Set([...all].filter((s) => s.trim().length >= 2 && !plain.has(s)))
 })()
-
-/** Whether a text is a phrase of the samples, word for word: what a slide should not still say when it is shown. */
-export const isSampleText = (text: string): boolean => STRICT.has(text.trim())
 
 /** Whether a text is any of the samples' words, a single one too: what is selected as a whole when it is edited, so typing replaces it. */
 export const isSampleWord = (text: string): boolean => BROAD.has(text.trim())
