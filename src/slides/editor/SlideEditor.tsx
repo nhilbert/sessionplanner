@@ -816,7 +816,7 @@ function Thumbs({ slides, current, theme, scope, onPick }: { slides: EditorSlide
         <div key={s.key} className="flex shrink-0 flex-col gap-0.5">
           {grouped && (i === 0 || slides[i - 1].group !== s.group) ? <span className="max-w-[104px] truncate text-[10px] text-ink-3">{s.groupLabel}</span> : grouped && <span className="h-[15px]" />}
           <button type="button" onClick={() => onPick(s.key)} className={cx('relative w-[104px] rounded-md ring-offset-2 ring-offset-surface', s.key === current && 'ring-2 ring-accent', !s.editable && 'opacity-80')} aria-label={t('slides.slide', { n: i + 1 })} aria-current={s.key === current}>
-            <SlideView html={s.html} theme={theme} scope={scope} />
+            <SlideView html={s.html} theme={theme} scope={scope} check />
             <span className="pointer-events-none absolute left-1 top-1 rounded bg-ink/70 px-1 text-[10px] font-medium text-paper tnum">{i + 1}</span>
           </button>
         </div>

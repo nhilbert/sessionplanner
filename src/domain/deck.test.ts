@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cjkCodePoints, DECK_DEFAULTS, deckOf, type DeckLabels } from './deck.ts'
+import { agendaPages, cjkCodePoints, DECK_DEFAULTS, deckOf, type DeckLabels } from './deck.ts'
 import type { DeckPool } from './pool.ts'
 import { DEFAULT_THEME_TITLE } from './titleVariants.ts'
 import type { Item, WorkshopState } from './types.ts'
@@ -46,6 +46,36 @@ describe('deckOf', () => {
     expect(agendas.map((s) => s.caption)).toEqual(['Agenda 1/2', 'Agenda 2/2'])
     expect(agendas[0].html.match(/<li>/g)).toHaveLength(11)
     expect(agendas[1].html.match(/<li>/g)).toHaveLength(4)
+  })
+  it('cuts a day with long titles earlier, so no agenda slide holds more than its height', () => {
+    const long = 'Arbeitsphase in Kleingruppen: Erwartungen, Rollen und die nächsten Schritte klären'
+    const day = (titles: string[]): WorkshopState => ({ ...state, groups: [], items: titles.map((title, i) => item(`i${i}`, { position: i + 1, duration: 10, title })) })
+    const agendas = (s: WorkshopState, p: DeckPool | undefined = undefined) => deckOf(s, labels, { ...DECK_DEFAULTS, breaks: false }, p).filter((x) => x.generated === 'agenda')
+    const rows = (html: string) => html.match(/<li>/g)?.length ?? 0
+    // eleven rows, three of them two lines: nine fit at the compact size, two move on
+    const mixed = agendas(day(Array.from({ length: 11 }, (_, i) => ([1, 4, 7].includes(i) ? long : `Schritt ${i + 1}`))))
+    expect(mixed.map((s) => rows(s.html))).toEqual([9, 2])
+    expect(mixed[0].html).toContain('<ol class="agenda many">')
+    expect(mixed[1].html).toContain('<ol class="agenda">')
+    // eight rows with a long one no longer fit at the normal size: the slide is set compact instead of running over
+    const eight = agendas(day(Array.from({ length: 8 }, (_, i) => (i === 2 ? long : `Schritt ${i + 1}`))))
+    expect(eight.map((s) => rows(s.html))).toEqual([8])
+    expect(eight[0].html).toContain('<ol class="agenda many">')
+    // beside a picture the text column is narrow: a title that fits its line without one takes two there
+    const mid = 'Kollegiale Beratung in drei Runden mit Wechsel'
+    const eleven = day(Array.from({ length: 11 }, () => mid))
+    expect(agendas(eleven).map((s) => rows(s.html))).toEqual([11])
+    expect(agendas(eleven, { pictures: ['a'.repeat(64)], illustrations: [], whole: false }).map((s) => rows(s.html))).toEqual([6, 5])
+  })
+  it('agendaPages: every row is placed once, a slide takes at least one row and at most eleven', () => {
+    expect(agendaPages([], () => false)).toEqual([])
+    expect(agendaPages(Array.from({ length: 8 }, () => 'kurz'), () => false)).toEqual([{ rows: 8, many: false }])
+    expect(agendaPages(Array.from({ length: 9 }, () => 'kurz'), () => false)).toEqual([{ rows: 9, many: true }])
+    expect(agendaPages(Array.from({ length: 23 }, () => 'kurz'), () => false)).toEqual([{ rows: 11, many: true }, { rows: 11, many: true }, { rows: 1, many: false }])
+    const long = 'x'.repeat(200)
+    const pages = agendaPages(Array.from({ length: 30 }, (_, i) => (i % 2 ? long : 'kurz')), (p) => p % 2 === 0)
+    expect(pages.reduce((n, p) => n + p.rows, 0)).toBe(30)
+    expect(pages.every((p) => p.rows >= 1 && p.rows <= 11)).toBe(true)
   })
   it('names the days when there are several', () => {
     const two = { ...state, days: [...state.days, { id: 'd2', workshopId: 'w', position: 2, date: '2026-11-11', startMin: 540, endMin: null }] }

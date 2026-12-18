@@ -46,8 +46,46 @@ export function seedOf(text: string): number {
   return h
 }
 
-/** Lines an agenda slide holds before a second one follows. */
+/** Rows an agenda slide holds at most before a second one follows. */
 export const AGENDA_LINES = 11
+
+/**
+ * What the stylesheet gives an agenda row (slides.css, "agenda"), in px of the 1280 × 720 slide: the list's room under
+ * a one-line title, the row's padding and hairline and the height of a line at the two sizes (up to eight rows, and
+ * `many`), and the width its text has, beside a picture and without one. A row shows two lines at most.
+ */
+const AGENDA_ROOM = 470
+const AGENDA_SIZES = { normal: { row: 23, line: 34.8, em: 24 }, many: { row: 13, line: 29, em: 20 } }
+const AGENDA_TEXT = { plain: 774, picture: 422 }
+/** The mean width of a character in em: on the wide side, so a row is rather counted as two lines than one. */
+const AGENDA_CHAR = 0.52
+
+/**
+ * How a day's rows are cut into agenda slides: how many rows each slide takes and whether it is set at the compact
+ * size. The cut goes by height, not by count: a title too long for its line takes two, so a slide of long titles
+ * holds fewer rows, and one that would not fit at the normal size is set compact before a row moves on. Eight
+ * one-line rows fit at the normal size and eleven compact, as before. The lines are estimated from the length of the
+ * text, never measured, because every window of a presentation must build the same deck (docs/slides.md); the
+ * stylesheet cuts a row at two lines, and where a theme's type runs wider than estimated the slide says it is full.
+ */
+export function agendaPages(texts: string[], picture: (page: number) => boolean): { rows: number; many: boolean }[] {
+  const height = (part: string[], size: { row: number; line: number; em: number }, width: number) => part.reduce((sum, text) => sum + size.row + size.line * ([...text].length * size.em * AGENDA_CHAR > width ? 2 : 1), 0)
+  const pages: { rows: number; many: boolean }[] = []
+  for (let start = 0; start < texts.length; ) {
+    const width = picture(pages.length) ? AGENDA_TEXT.picture : AGENDA_TEXT.plain
+    // a slide takes at least one row, whatever its length
+    let page = { rows: 1, many: false }
+    for (let rows = 1; rows <= AGENDA_LINES && start + rows <= texts.length; rows++) {
+      const part = texts.slice(start, start + rows)
+      const normal = height(part, AGENDA_SIZES.normal, width) <= AGENDA_ROOM
+      if (!normal && height(part, AGENDA_SIZES.many, width) > AGENDA_ROOM) break
+      page = { rows, many: !normal }
+    }
+    pages.push(page)
+    start += page.rows
+  }
+  return pages
+}
 
 export type GeneratedKind = 'title' | 'agenda' | 'break' | 'group'
 
@@ -103,6 +141,8 @@ function build(state: WorkshopState, labels: DeckLabels, options: DeckOptions, p
    * pictures, whatever a title's variant is changed to. A slide with a picture `fixed` by the theme shows that one,
    * where it is of the place's kind, and takes its turn too.
    */
+  /** Whether a generated agenda, break or divider slide with this key will show a picture (as `picture` decides, without taking a turn). */
+  const pictured = (key: string, kind: PictureKind): boolean => !!state.workshop.pictures?.[key] || (options.pictures && pool.turn !== false && poolOfKind(pool, pool.whole ? 'illustration' : kind).length > 0)
   const picture = (key: string, kind: PictureKind, fixed = ''): string => {
     const chosen = state.workshop.pictures?.[key]
     if (chosen) return `<figure><img src="asset:${chosen}" alt=""></figure>`
@@ -149,11 +189,12 @@ function build(state: WorkshopState, labels: DeckLabels, options: DeckOptions, p
           return slot ? { when: slot.start, text: e.item.title || (e.item.kind === 'break' ? labels.breakTitle : ''), cls: e.item.kind === 'break' ? ' class="break"' : '' } : null
         })
         .filter((r): r is { when: number; text: string; cls: string } => !!r)
-      // A slide holds eleven lines; a longer day gets a second agenda slide rather than a smaller type.
-      const pages = Math.ceil(rows.length / AGENDA_LINES)
-      for (let p = 0; p < pages; p++) {
-        const part = rows.slice(p * AGENDA_LINES, (p + 1) * AGENDA_LINES)
-        const list = `<ol class="agenda${part.length > 8 ? ' many' : ''}">${part.map((r) => `<li><span class="when">${formatTime(r.when)}</span><span${r.cls}>${esc(r.text)}</span></li>`).join('')}</ol>`
+      // A slide holds what fits its height (agendaPages); a longer day gets a second agenda slide rather than a smaller type.
+      const cut = agendaPages(rows.map((r) => r.text), (p) => pictured(`agenda:${day.id}:${p}`, 'picture'))
+      const pages = cut.length
+      for (let p = 0, from = 0; p < pages; from += cut[p].rows, p++) {
+        const part = rows.slice(from, from + cut[p].rows)
+        const list = `<ol class="agenda${cut[p].many ? ' many' : ''}">${part.map((r) => `<li><span class="when">${formatTime(r.when)}</span><span${r.cls}>${esc(r.text)}</span></li>`).join('')}</ol>`
         const pic = picture(`agenda:${day.id}:${p}`, 'picture')
         out.push({
           key: `agenda:${day.id}:${p}`,

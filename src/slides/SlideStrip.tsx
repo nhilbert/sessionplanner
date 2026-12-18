@@ -101,7 +101,7 @@ export function SlideStrip({
               className={tile}
               menu={canEdit && <SlideMenu n={i + 1} onMove={onMove && (() => onMove(s.id))} onDuplicate={() => duplicate(s.id)} onRemove={() => remove(s.id)} />}
             >
-              <SlideView html={s.html} theme={theme} scope={scope} onClick={() => onOpen(s.id, 'view')} label={t('slides.slide', { n: i + 1 })} />
+              <SlideView html={s.html} theme={theme} scope={scope} check onClick={() => onOpen(s.id, 'view')} label={t('slides.slide', { n: i + 1 })} />
               <span className="pointer-events-none absolute left-1 top-1 rounded bg-ink/70 px-1 text-[10px] font-medium text-paper tnum">{i + 1}</span>
             </SortSlide>
           ))}
